@@ -118,7 +118,12 @@ import me.proton.drive.android.settings.domain.entity.LayoutType
 import me.proton.drive.android.settings.domain.usecase.GetLayoutType
 import me.proton.drive.android.settings.domain.usecase.ToggleLayoutType
 import javax.inject.Inject
+import kotlinx.coroutines.flow.combine
 import me.proton.core.drive.base.domain.extension.combine as baseCombine
+import me.proton.core.drive.search.domain.usecase.SearchSettings
+import me.proton.core.drive.feature.flag.domain.usecase.GetFeatureFlagFlow
+import me.proton.core.drive.feature.flag.domain.extension.on
+import me.proton.core.drive.feature.flag.domain.entity.FeatureFlagId.Companion.driveAndroidFileNameSearch
 import me.proton.core.drive.base.presentation.R as BasePresentation
 import me.proton.core.drive.i18n.R as I18N
 import me.proton.core.presentation.R as CorePresentation
@@ -153,6 +158,8 @@ class FilesViewModel @Inject constructor(
     private val toFirstItemMetricsNotifier: ToFirstItemMetricsNotifier,
     private val isScannerAvailable: IsScannerAvailable,
     private val blackFriday2026OfferCache: BlackFriday2026OfferCache,
+    getFeatureFlagFlow: GetFeatureFlagFlow,
+    searchSettings: SearchSettings,
     private val openFolderActionProvider: OpenFolderActionProvider,
     private val folderCreatedHandlerDelegate: FolderCreatedHandlerDelegate,
 ) : SelectionViewModel(
@@ -230,6 +237,19 @@ class FilesViewModel @Inject constructor(
     private val _listEffect = MutableSharedFlow<ListEffect>()
     private val _homeEffect = MutableSharedFlow<HomeEffect>()
     private val layoutType = getLayoutType(userId).stateIn(viewModelScope, SharingStarted.Eagerly, LayoutType.DEFAULT)
+    private val searchAvailable: StateFlow<Boolean> = combine(
+        getFeatureFlagFlow(driveAndroidFileNameSearch(userId)).map { flag -> flag.on },
+        searchSettings.enabled(userId),
+    ) { flagOn, enabled -> flagOn && enabled }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val blackFriday2026OfferAndSearch = combine(blackFriday2026Offer, searchAvailable) { offer, search ->
+        offer to search
+    }
+    private val searchAction = Action.Icon(
+        iconResId = CorePresentation.drawable.ic_proton_magnifier,
+        contentDescriptionResId = I18N.string.search_action,
+        onAction = { viewEvent?.onSearch?.invoke() },
+    )
     private val addFilesAction = Action.Icon(
         iconResId = CorePresentation.drawable.ic_proton_plus,
         contentDescriptionResId = I18N.string.content_description_files_upload_upload_file,
@@ -279,8 +299,9 @@ class FilesViewModel @Inject constructor(
         notificationDotRequested,
         scanDocumentNotificationDotViewModel.notificationDotRequested,
         userManager.observeUser(userId),
-        blackFriday2026Offer,
-    ) { driveLink, sorting, contentState, appendingState, layoutType, selected, notificationDotRequested, scanDocumentNotificationDotRequested, user, blackFriday2026Offer ->
+        blackFriday2026OfferAndSearch,
+    ) { driveLink, sorting, contentState, appendingState, layoutType, selected, notificationDotRequested, scanDocumentNotificationDotRequested, user, blackFriday2026OfferAndSearch ->
+        val (blackFriday2026Offer, searchAvailable) = blackFriday2026OfferAndSearch
         val listContentState = when (contentState) {
             is ListContentState.Empty -> contentState.copy(
                 imageResId = emptyStateImageResId,
@@ -291,6 +312,7 @@ class FilesViewModel @Inject constructor(
             val permissions = driveLink?.sharePermissions ?: Permissions.owner
             topBarActions.value = if (permissions.canWrite) {
                 setOfNotNull(
+                    searchAction.takeIf { searchAvailable && isRootFolder },
                     takeIf { ((user != null && user.isFree) || blackFriday2026Offer != null) && isRootFolder }
                         ?.let {
                             getSubscriptionAction(isPromoAvailable = blackFriday2026Offer != null) {
@@ -402,9 +424,13 @@ class FilesViewModel @Inject constructor(
         navigateToParentFolderOptions: (folderId: FolderId) -> Unit,
         navigateToBlackFriday2026Promo: () -> Unit,
         navigateToUpsellPromo: () -> Unit,
+        navigateToSearch: () -> Unit,
         navigateBack: () -> Unit,
         lifecycle: Lifecycle,
     ): FilesViewEvent = object : FilesViewEvent {
+
+        override val onSearch = navigateToSearch
+
 
         private val driveLinkShareFlow = MutableSharedFlow<DriveLink>(extraBufferCapacity = 1).also { flow ->
             viewModelScope.launch {

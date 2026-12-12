@@ -1,0 +1,150 @@
+/*
+ * Copyright (c) 2026 Proton AG.
+ * This file is part of Proton Core.
+ *
+ * Proton Core is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Proton Core is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Proton Core.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package me.proton.android.drive.ui.viewmodel
+
+import androidx.lifecycle.SavedStateHandle
+import io.mockk.coEvery
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import me.proton.android.drive.ui.viewstate.SearchGroup
+import me.proton.android.drive.usecase.LoadSearchResults
+import me.proton.core.domain.entity.UserId
+import me.proton.core.drive.search.domain.entity.SearchIndexStatus
+import me.proton.core.drive.search.domain.entity.SearchResultGroup
+import me.proton.core.drive.search.domain.entity.SearchSession
+import me.proton.core.drive.search.domain.usecase.FileNameSearch
+import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SearchViewModelTest {
+
+    private val userId = UserId("user")
+    private val status = MutableSharedFlow<SearchIndexStatus>(replay = 1)
+    private val searched = mutableListOf<String>()
+    private val found = SearchGroup(folder = null, path = "", rows = emptyList())
+    private var indexed = 0
+
+    private val session = object : SearchSession {
+        override fun search(query: String): List<SearchResultGroup> {
+            searched += query
+            return listOf(SearchResultGroup(folderId = null, results = emptyList()))
+        }
+    }
+    private val fileNameSearch = object : FileNameSearch {
+        override suspend fun index(userId: UserId): Int = indexed++
+        override suspend fun open(userId: UserId): SearchSession = session
+    }
+    private val manager = mockk<SearchIndexingManager> {
+        coEvery { status(userId) } returns status
+    }
+    private val loadSearchResults = mockk<LoadSearchResults> {
+        coEvery { this@mockk(any(), any()) } returns listOf(found)
+    }
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun viewModel(query: String? = null) = SearchViewModel(
+        savedStateHandle = SavedStateHandle(
+            buildMap {
+                put("userId", userId.id)
+                query?.let { put("query", it) }
+            }
+        ),
+        fileNameSearch = fileNameSearch,
+        searchIndexingManager = manager,
+        loadSearchResults = loadSearchResults,
+    )
+
+    @Test
+    fun theIndexIsOpenedWhenTheScreenOpens() = runTest {
+        val viewModel = viewModel()
+
+        val state = viewModel.viewState.first { !it.isLoading }
+
+        assertFalse(state.hasQuery)
+        assertEquals(emptyList<SearchGroup>(), state.groups)
+        assertEquals(1, indexed)
+    }
+
+    @Test
+    fun aBlankQuerySearchesNothing() = runTest {
+        val viewModel = viewModel()
+        viewModel.viewState.first { !it.isLoading }
+
+        viewModel.onQueryChange("   ")
+
+        assertEquals(emptyList<String>(), searched)
+        assertEquals(emptyList<SearchGroup>(), viewModel.viewState.value.groups)
+    }
+
+    @Test
+    fun aQueryShowsTheGroupsFound() = runTest {
+        val viewModel = viewModel()
+        viewModel.viewState.first { !it.isLoading }
+
+        viewModel.onQueryChange("Report")
+
+        val state = viewModel.viewState.first { it.groups.isNotEmpty() }
+        assertEquals(listOf(found), state.groups)
+        assertEquals(listOf("Report"), searched.distinct())
+    }
+
+    @Test
+    fun theQuerySurvivesARecreatedScreen() = runTest {
+        val viewModel = viewModel(query = "Taxes")
+
+        assertEquals("Taxes", viewModel.viewState.value.query)
+        assertTrue(viewModel.viewState.first { it.groups.isNotEmpty() }.hasQuery)
+    }
+
+    @Test
+    fun theBannerShowsWhileIndexingAndGoesWhenDone() = runTest {
+        val viewModel = viewModel()
+        viewModel.viewState.first { !it.isLoading }
+        assertNull(viewModel.viewState.value.filesReadyWhileIndexing)
+
+        status.tryEmit(SearchIndexStatus(filesIndexed = 42, foldersListed = 1, foldersPending = 3))
+        assertEquals(42L, viewModel.viewState.first { it.filesReadyWhileIndexing != null }.filesReadyWhileIndexing)
+
+        status.tryEmit(SearchIndexStatus(filesIndexed = 50, foldersListed = 4, foldersPending = 0))
+        assertNull(viewModel.viewState.first { it.filesReadyWhileIndexing == null }.filesReadyWhileIndexing)
+    }
+}

@@ -126,6 +126,7 @@ import me.proton.android.drive.ui.screen.PickerPhotosScreen
 import me.proton.android.drive.ui.screen.PreviewScreen
 import me.proton.android.drive.ui.screen.ScanDocumentNameScreen
 import me.proton.android.drive.ui.screen.ScanDocumentScreen
+import me.proton.android.drive.ui.screen.SearchScreen
 import me.proton.android.drive.ui.screen.SettingsScreen
 import me.proton.android.drive.ui.screen.SigningOutScreen
 import me.proton.android.drive.ui.screen.SubscriptionScreen
@@ -357,6 +358,7 @@ fun AppNavGraph(
         addConfirmEmptyTrashDialog(navController)
         addConfirmRemoveAllOfflineDialog(navController)
         addTrash(navController)
+        addSearch(navController)
         addOffline(navController)
         addPagerPreview(navController)
         addSettings(navController)
@@ -1447,6 +1449,24 @@ fun NavGraphBuilder.addTrash(navController: NavHostController) = composable(
         navigateToSortingDialog = { sorting ->
             navController.navigate(Screen.Sorting(userId, null, sorting.by, sorting.direction))
         }
+    )
+}
+
+fun NavGraphBuilder.addSearch(navController: NavHostController) = composable(
+    route = Screen.Search.route,
+    arguments = listOf(
+        navArgument(Screen.Search.USER_ID) { type = NavType.StringType },
+    ),
+) { navBackStackEntry ->
+    val userId = UserId(navBackStackEntry.require(Screen.Search.USER_ID))
+    SearchScreen(
+        navigateBack = { navController.popBackStack(route = Screen.Search.route, inclusive = true) },
+        navigateToFiles = { folderId, folderName ->
+            navController.navigate(Screen.Files(userId, folderId, folderName))
+        },
+        navigateToPreview = { fileId ->
+            navController.navigate(Screen.PagerPreview(PagerType.SINGLE, userId, fileId))
+        },
     )
 }
 

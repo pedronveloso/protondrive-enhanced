@@ -179,6 +179,24 @@
         <item quantity="one">Downloading %1$d file</item>
         <item quantity="other">Downloading %1$d files</item>
     </plurals>
+    <string name="search_hint">Search in My files</string>
+    <string name="search_action">Search</string>
+    <string name="search_clear_action">Clear search</string>
+    <string name="search_empty_title">Search by file or folder name</string>
+    <string name="search_empty_description">Type a name to find files and folders in My files.</string>
+    <string name="search_no_results_title">No results</string>
+    <string name="search_no_results_description">Nothing in My files matches this name.</string>
+    <string name="search_group_root">My files</string>
+    <!--
+        Variable %1$d is a quantity of files whose name can already be searched
+        Example:
+            "Still preparing search. 1 file ready, results may be incomplete."
+            "Still preparing search. 12,340 files ready, results may be incomplete."
+    -->
+    <plurals name="search_indexing_banner">
+        <item quantity="one">Still preparing search. %1$d file ready, results may be incomplete.</item>
+        <item quantity="other">Still preparing search. %1$d files ready, results may be incomplete.</item>
+    </plurals>
     <string name="notification_content_title_search_indexing">Preparing search</string>
     <!--
         Variable %1$d is a quantity of files whose name is now searchable

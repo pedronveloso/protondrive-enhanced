@@ -59,6 +59,7 @@ fun FilesScreen(
     navigateToParentFolderOptions: (folderId: FolderId) -> Unit,
     navigateToBlackFriday2026Promo: () -> Unit,
     navigateToUpsellPromo: () -> Unit,
+    navigateToSearch: () -> Unit,
     navigateBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,6 +83,7 @@ fun FilesScreen(
             navigateToParentFolderOptions,
             navigateToBlackFriday2026Promo,
             navigateToUpsellPromo,
+            navigateToSearch,
             navigateBack,
             lifecycle,
         )

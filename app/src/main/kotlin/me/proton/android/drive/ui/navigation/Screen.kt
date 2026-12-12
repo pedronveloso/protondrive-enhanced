@@ -530,6 +530,12 @@ sealed class Screen(val route: String) {
         const val USER_ID = Screen.USER_ID
     }
 
+    data object Search : Screen("search/{userId}") {
+        operator fun invoke(userId: UserId) = "search/${userId.id}"
+
+        const val USER_ID = Screen.USER_ID
+    }
+
     data object OfflineFiles : Screen(filesBrowsableRoute("offline")) {
         operator fun invoke(userId: UserId, folderId: FolderId? = null, folderName: String? = null) =
             filesBrowsableBuildRoute("offline", userId, folderId, folderName)

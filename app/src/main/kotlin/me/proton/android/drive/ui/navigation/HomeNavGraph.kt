@@ -261,6 +261,7 @@ fun NavGraphBuilder.addFiles(
             navigateToParentFolderOptions = navigateToParentFolderOptions,
             navigateToBlackFriday2026Promo = navigateToBlackFriday2026Promo,
             navigateToUpsellPromo = navigateToUpsellPromo,
+            navigateToSearch = { navController.navigate(Screen.Search(UserId(userId))) },
         )
     } ?: let {
         val userId = UserId(requireNotNull(arguments.getString(Screen.Files.USER_ID)))
@@ -504,6 +505,7 @@ fun NavGraphBuilder.addComputers(
                     navigateToParentFolderOptions = navigateToParentFolderOptions,
                     navigateToBlackFriday2026Promo = navigateToBlackFriday2026Promo,
                     navigateToUpsellPromo = navigateToUpsellPromo,
+                    navigateToSearch = {},
                     navigateBack = { navController.popBackStack() },
                 )
             }
@@ -621,6 +623,7 @@ fun NavGraphBuilder.addSharedTabs(
                 navigateToParentFolderOptions = navigateToParentFolderOptions,
                 navigateToBlackFriday2026Promo = navigateToBlackFriday2026Promo,
                 navigateToUpsellPromo = navigateToUpsellPromo,
+                navigateToSearch = {},
                 navigateBack = { navController.popBackStack() },
             )
         } else {
