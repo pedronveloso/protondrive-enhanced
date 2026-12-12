@@ -25,6 +25,11 @@ import me.proton.core.drive.base.domain.provider.ConfigurationProvider
 class BuildConfigurationProvider(envConfig: EnvironmentConfiguration) : ConfigurationProvider {
     override val host: String = envConfig.host
     override val baseUrl: String = envConfig.baseUrl
+    override val forcedEnabledFeatureFlags: Set<String> = BuildConfig.FORCED_ENABLED_FEATURE_FLAGS
+        .split(',')
+        .map { id -> id.trim() }
+        .filter { id -> id.isNotEmpty() }
+        .toSet()
     override val appVersionHeader: String = when (BuildConfig.FLAVOR) {
         BuildConfig.FLAVOR_DEVELOPMENT -> "${BuildConfig.APP_VERSION_HEADER}-dev+${BuildConfig.GIT_HASH}"
         BuildConfig.FLAVOR_ALPHA -> "${BuildConfig.APP_VERSION_HEADER}-alpha.%02d".format(BuildConfig.VERSION_CODE)

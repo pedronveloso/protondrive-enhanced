@@ -184,6 +184,12 @@ android {
         }
         androidLocales(Config.resourceConfigurations)
 
+        // Local builds only: comma separated ids of feature flags to treat as enabled (private.properties, git-ignored)
+        buildConfigField(
+            "String",
+            "FORCED_ENABLED_FEATURE_FLAGS",
+            "\"${privateProperties.getProperty("FORCE_ENABLED_FEATURE_FLAGS", "")}\"",
+        )
         buildConfigField("String", "APP_VERSION_HEADER", "\"android-drive@$versionName\"")
         buildConfigField("String", "FLAVOR_DEVELOPMENT", "\"dev\"")
         buildConfigField("String", "FLAVOR_ALPHA", "\"alpha\"")

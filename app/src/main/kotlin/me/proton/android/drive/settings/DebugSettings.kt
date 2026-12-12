@@ -88,6 +88,7 @@ class DebugSettings(
         default = buildConfig.sendPhotoTagsInCommit,
     )
 
+    override val forcedEnabledFeatureFlags: Set<String> = buildConfig.forcedEnabledFeatureFlags
     override var baseUrl by Delegate(
         dataStore = context.dataStore,
         key = prefsKeyBaseUrl,

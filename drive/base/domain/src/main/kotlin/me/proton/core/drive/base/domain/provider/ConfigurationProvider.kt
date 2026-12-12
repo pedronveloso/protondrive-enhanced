@@ -82,6 +82,8 @@ interface ConfigurationProvider {
     val logToFileInDebugEnabled: Boolean get() = true
     val itemLifecycleLogEnabled: Boolean get() = false
     val allowBackupDeletedFilesEnabled: Boolean get() = false
+    /** Ids of feature flags treated as enabled, for local builds only; empty unless the developer asks for it. */
+    val forcedEnabledFeatureFlags: Set<String> get() = emptySet()
     val scanBackupPageSize: Int get() = 100
     val backupDefaultBucketName: List<String> get() = listOf("Camera", "Kamera")
     val backupAdditionalBucketNames: List<String> get() = listOf("Raw", "Screenshots")

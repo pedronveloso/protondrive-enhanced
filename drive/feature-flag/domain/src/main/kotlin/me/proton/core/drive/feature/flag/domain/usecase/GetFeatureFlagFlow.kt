@@ -39,7 +39,9 @@ class GetFeatureFlagFlow @Inject constructor(
         featureFlagId: FeatureFlagId,
         refresh: FeatureFlagCachePolicy = refreshAfterDuration,
         emitNotFoundInitially: Boolean = true,
-    ): Flow<FeatureFlag> = flow {
+    ): Flow<FeatureFlag> = if (featureFlagId.id in configurationProvider.forcedEnabledFeatureFlags) {
+        flowOf(FeatureFlag(featureFlagId, FeatureFlag.State.ENABLED))
+    } else flow {
         if (emitNotFoundInitially){
             emit(FeatureFlag(featureFlagId, FeatureFlag.State.NOT_FOUND))
         }
