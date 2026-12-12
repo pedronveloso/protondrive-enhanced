@@ -168,14 +168,14 @@ fun Settings(
                     name = stringResource(id = I18N.string.settings_search_enabled_title),
                     hint = stringResource(id = I18N.string.settings_search_enabled_hint),
                     value = search.enabled,
-                    onToggle = { current -> viewEvent.onSearchEnabled(!current) },
+                    onToggle = viewEvent.onSearchEnabled,
                 )
                 if (search.enabled) {
                     ProtonSettingsToggleItem(
                         name = stringResource(id = I18N.string.settings_search_wifi_only_title),
                         hint = stringResource(id = I18N.string.settings_search_wifi_only_hint),
                         value = search.wifiOnly,
-                        onToggle = { current -> viewEvent.onSearchWifiOnly(!current) },
+                        onToggle = viewEvent.onSearchWifiOnly,
                     )
                 }
             }

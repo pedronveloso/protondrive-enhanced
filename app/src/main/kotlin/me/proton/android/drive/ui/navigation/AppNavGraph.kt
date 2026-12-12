@@ -1121,6 +1121,9 @@ internal fun NavGraphBuilder.addHome(
         navigateToUpsellPromo = {
             navController.navigate(Screen.Promo.Upsell(userId))
         },
+        navigateToSearch = {
+            navController.navigate(Screen.Search(userId))
+        },
         navigateToAppPromo = {
             navController.navigate(Screen.Promo.App(userId))
         },

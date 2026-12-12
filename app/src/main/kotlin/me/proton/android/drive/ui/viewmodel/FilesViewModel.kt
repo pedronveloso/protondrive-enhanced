@@ -237,7 +237,8 @@ class FilesViewModel @Inject constructor(
     private val _listEffect = MutableSharedFlow<ListEffect>()
     private val _homeEffect = MutableSharedFlow<HomeEffect>()
     private val layoutType = getLayoutType(userId).stateIn(viewModelScope, SharingStarted.Eagerly, LayoutType.DEFAULT)
-    private val searchAvailable: StateFlow<Boolean> = combine(
+    /** Search keeps an ongoing notification while it indexes, so the notification permission is needed. */
+    val searchAvailable: StateFlow<Boolean> = combine(
         getFeatureFlagFlow(driveAndroidFileNameSearch(userId)).map { flag -> flag.on },
         searchSettings.enabled(userId),
     ) { flagOn, enabled -> flagOn && enabled }
