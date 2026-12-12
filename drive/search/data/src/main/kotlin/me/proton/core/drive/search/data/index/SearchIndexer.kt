@@ -1,0 +1,92 @@
+/*
+ * Copyright (c) 2026 Proton AG.
+ * This file is part of Proton Core.
+ *
+ * Proton Core is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Proton Core is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Proton Core.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package me.proton.core.drive.search.data.index
+
+import android.database.sqlite.SQLiteConstraintException
+import me.proton.core.domain.entity.UserId
+import me.proton.core.drive.search.data.crypto.SearchKeyProvider
+import me.proton.core.drive.search.data.crypto.SearchNameCipher
+import me.proton.core.drive.search.data.db.SearchDatabase
+import me.proton.core.drive.search.data.db.dao.SearchIndexEntryDao
+import me.proton.core.drive.search.data.db.entity.PendingLink
+import me.proton.core.drive.search.data.db.entity.SearchIndexEntryEntity
+import javax.inject.Inject
+
+/**
+ * Brings the encrypted index in line with the links stored in the database, whatever put them there
+ * (listing, events, local changes). Entries of deleted links disappear by cascade.
+ */
+class SearchIndexer @Inject constructor(
+    private val db: SearchDatabase,
+    private val keyProvider: SearchKeyProvider,
+    private val cipher: SearchNameCipher,
+    private val decryptor: SearchNameDecryptor,
+) {
+    /** Indexes every pending link of [shareId], returns how many entries were written. */
+    suspend fun indexPending(userId: UserId, shareId: String): Int {
+        val key = keyProvider.get(userId) ?: run {
+            // Entries written with a key that is gone cannot be read any more: start again
+            db.searchIndexEntryDao.deleteAll(userId)
+            keyProvider.getOrCreate(userId)
+        }
+        var written = 0
+        while (true) {
+            val pending = db.searchIndexEntryDao.getPending(userId, shareId, MAX_ATTEMPTS, BATCH_SIZE)
+            if (pending.isEmpty()) return written
+            val entries = pending.groupBy { link -> link.parentId }.flatMap { (parentId, links) ->
+                val names = decryptor.decrypt(userId, shareId, parentId, links.map { link -> link.encryptedName })
+                links.zip(names) { link, name -> entry(userId, shareId, link, name, key, cipher) }
+            }
+            written += save(entries)
+        }
+    }
+
+    private fun entry(
+        userId: UserId,
+        shareId: String,
+        link: PendingLink,
+        name: String?,
+        key: javax.crypto.SecretKey,
+        cipher: SearchNameCipher,
+    ) = SearchIndexEntryEntity(
+        userId = userId,
+        shareId = shareId,
+        linkId = link.linkId,
+        fingerprint = SearchIndexEntryDao.fingerprint(link.hash, link.encryptedName),
+        nameBlob = name?.let {
+            cipher.encrypt(key, SearchNameCipher.associatedData(userId.id, shareId, link.linkId), name)
+        },
+        attempts = if (name == null) link.attempts + 1 else 0,
+    )
+
+    /** A link deleted since it was read would break a whole batch: skip such entries one by one. */
+    private suspend fun save(entries: List<SearchIndexEntryEntity>): Int = try {
+        db.searchIndexEntryDao.insertOrUpdate(*entries.toTypedArray())
+        entries.size
+    } catch (_: SQLiteConstraintException) {
+        entries.count { entry ->
+            runCatching { db.searchIndexEntryDao.insertOrUpdate(entry) }.isSuccess
+        }
+    }
+
+    companion object {
+        const val BATCH_SIZE = 200
+        const val MAX_ATTEMPTS = 3
+    }
+}

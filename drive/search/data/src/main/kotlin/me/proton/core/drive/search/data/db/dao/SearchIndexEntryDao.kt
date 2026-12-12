@@ -22,6 +22,8 @@ import androidx.room.Dao
 import androidx.room.Query
 import me.proton.core.data.room.db.BaseDao
 import me.proton.core.domain.entity.UserId
+import me.proton.core.drive.search.data.db.entity.IndexedLink
+import me.proton.core.drive.search.data.db.entity.PendingLink
 import me.proton.core.drive.search.data.db.entity.SearchIndexEntryEntity
 
 @Dao
@@ -30,6 +32,49 @@ abstract class SearchIndexEntryDao : BaseDao<SearchIndexEntryEntity>() {
     @Query("SELECT * FROM SearchIndexEntryEntity WHERE user_id = :userId")
     abstract suspend fun getAll(userId: UserId): List<SearchIndexEntryEntity>
 
+    /**
+     * Links not indexed yet, indexed under an older name, or whose indexing failed less than [maxAttempts]
+     * times. The fingerprint is the name hash followed by the tail of the encrypted name, so any rename
+     * (even only of case) is noticed without decrypting anything.
+     */
+    @Query("""
+        SELECT l.id AS link_id, l.parent_id AS parent_id, l.name AS name, l.hash AS hash,
+            CASE WHEN e.fingerprint = l.hash || '|' || substr(l.name, -$FINGERPRINT_TAIL_LENGTH)
+                THEN e.attempts ELSE 0 END AS attempts
+        FROM LinkEntity l
+        LEFT JOIN SearchIndexEntryEntity e
+            ON e.user_id = l.user_id AND e.share_id = l.share_id AND e.link_id = l.id
+        WHERE l.user_id = :userId AND l.share_id = :shareId AND l.parent_id IS NOT NULL
+            AND (
+                e.link_id IS NULL
+                OR e.fingerprint != l.hash || '|' || substr(l.name, -$FINGERPRINT_TAIL_LENGTH)
+                OR (e.name_blob IS NULL AND e.attempts < :maxAttempts)
+            )
+        ORDER BY l.parent_id
+        LIMIT :limit
+    """)
+    abstract suspend fun getPending(userId: UserId, shareId: String, maxAttempts: Int, limit: Int): List<PendingLink>
+
+    @Query("""
+        SELECT l.id AS link_id, l.parent_id AS parent_id, l.type AS type, l.last_modified AS last_modified,
+            l.trashed_time AS trashed_time, e.name_blob AS name_blob
+        FROM LinkEntity l
+        LEFT JOIN SearchIndexEntryEntity e
+            ON e.user_id = l.user_id AND e.share_id = l.share_id AND e.link_id = l.id
+        WHERE l.user_id = :userId AND l.share_id = :shareId
+    """)
+    abstract suspend fun getIndexedLinks(userId: UserId, shareId: String): List<IndexedLink>
+
+    @Query("SELECT COUNT(*) FROM SearchIndexEntryEntity WHERE user_id = :userId AND name_blob IS NOT NULL")
+    abstract fun getIndexedCount(userId: UserId): kotlinx.coroutines.flow.Flow<Long>
+
     @Query("DELETE FROM SearchIndexEntryEntity WHERE user_id = :userId")
     abstract suspend fun deleteAll(userId: UserId)
+
+    companion object {
+        const val FINGERPRINT_TAIL_LENGTH = 16
+
+        fun fingerprint(hash: String, encryptedName: String) =
+            hash + "|" + encryptedName.takeLast(FINGERPRINT_TAIL_LENGTH)
+    }
 }

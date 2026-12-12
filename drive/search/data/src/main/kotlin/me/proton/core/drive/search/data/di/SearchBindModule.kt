@@ -22,7 +22,13 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import me.proton.core.drive.search.data.crypto.AndroidKeystoreSearchKeyWrapper
+import me.proton.core.drive.search.data.crypto.SearchKeyWrapper
+import me.proton.core.drive.search.data.engine.FileNameSearchImpl
+import me.proton.core.drive.search.data.index.ProtonSearchNameDecryptor
+import me.proton.core.drive.search.data.index.SearchNameDecryptor
 import me.proton.core.drive.search.data.repository.SearchDataRepositoryImpl
+import me.proton.core.drive.search.domain.usecase.FileNameSearch
 import me.proton.core.drive.search.domain.repository.SearchDataRepository
 import javax.inject.Singleton
 
@@ -33,4 +39,14 @@ interface SearchBindModule {
     @Binds
     @Singleton
     fun bindsSearchDataRepository(impl: SearchDataRepositoryImpl): SearchDataRepository
+
+    @Binds
+    @Singleton
+    fun bindsSearchKeyWrapper(impl: AndroidKeystoreSearchKeyWrapper): SearchKeyWrapper
+
+    @Binds
+    fun bindsSearchNameDecryptor(impl: ProtonSearchNameDecryptor): SearchNameDecryptor
+
+    @Binds
+    fun bindsFileNameSearch(impl: FileNameSearchImpl): FileNameSearch
 }
