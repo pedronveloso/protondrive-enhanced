@@ -39,6 +39,13 @@ data class SettingsViewState(
     @StringRes val photosBackupSubtitleResId: Int,
     @StringRes val defaultHomeTabResId: Int,
     val isLogSettingVisible: Boolean = false,
+    /** Null when search is not offered to the user. */
+    val search: SearchSettingsViewState? = null,
+)
+
+data class SearchSettingsViewState(
+    val enabled: Boolean,
+    val wifiOnly: Boolean,
 )
 
 sealed class LegalLink(

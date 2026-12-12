@@ -69,6 +69,12 @@ import me.proton.drive.android.settings.domain.usecase.UpdateThemeStyle
 import javax.inject.Inject
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import me.proton.core.drive.feature.flag.domain.entity.FeatureFlagId.Companion.driveAndroidFileNameSearch
+import me.proton.core.drive.feature.flag.domain.extension.on
+import me.proton.core.drive.search.domain.usecase.SearchSettings
+import me.proton.core.drive.settings.presentation.state.SearchSettingsViewState
 import me.proton.core.drive.base.domain.extension.combine as baseCombine
 import me.proton.core.drive.i18n.R as I18N
 import me.proton.core.presentation.R as CorePresentation
@@ -92,6 +98,7 @@ class SettingsViewModel @Inject constructor(
     private val sendDebugLog: SendDebugLog,
     getFeatureFlagFlow: GetFeatureFlagFlow,
     isPhotosEnabled: IsPhotosEnabled,
+    private val searchSettings: SearchSettings,
 ) : ViewModel(), UserViewModel by UserViewModel(savedStateHandle) {
 
     private val _errorMessage = MutableSharedFlow<String>()
@@ -195,6 +202,14 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
+    private val searchViewState: Flow<SearchSettingsViewState?> = combine(
+        getFeatureFlagFlow(driveAndroidFileNameSearch(userId)).map { flag -> flag.on },
+        searchSettings.enabled(userId),
+        searchSettings.wifiOnly(userId),
+    ) { offered, enabled, wifiOnly ->
+        SearchSettingsViewState(enabled = enabled, wifiOnly = wifiOnly).takeIf { offered }
+    }
+
     val viewState: Flow<SettingsViewState> = baseCombine(
         debugSettingsFlow,
         getThemeStyle(userId),
@@ -203,7 +218,8 @@ class SettingsViewModel @Inject constructor(
         isPhotosEnabled(userId),
         getDefaultEnabledDynamicHomeTab(userId),
         userLogKillSwitch,
-    ) {  debugSettings, themeStyle, enabled, autoLockDuration, isBackupEnabled, dynamicHomeTab, userLogKillSwitch ->
+        searchViewState,
+    ) {  debugSettings, themeStyle, enabled, autoLockDuration, isBackupEnabled, dynamicHomeTab, userLogKillSwitch, search ->
         SettingsViewState(
             navigationIcon = CorePresentation.drawable.ic_arrow_back,
             navigationContentDescription = context.getString(I18N.string.common_back_action),
@@ -229,6 +245,7 @@ class SettingsViewModel @Inject constructor(
             photosBackupSubtitleResId = getPhotosBackupSubtitleResId(isBackupEnabled),
             defaultHomeTabResId = dynamicHomeTab.titleResId,
             isLogSettingVisible = userLogKillSwitch.off,
+            search = search,
         )
     }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
@@ -294,7 +311,13 @@ class SettingsViewModel @Inject constructor(
         },
         onShowLog = {
             navigateToLog()
-        }
+        },
+        onSearchEnabled = { enabled ->
+            viewModelScope.launch { searchSettings.setEnabled(userId, enabled) }
+        },
+        onSearchWifiOnly = { wifiOnly ->
+            viewModelScope.launch { searchSettings.setWifiOnly(userId, wifiOnly) }
+        },
     )
 
     private suspend fun getAppAccessSubtitleResId(isAppLockEnabled: Boolean): Int = when {
