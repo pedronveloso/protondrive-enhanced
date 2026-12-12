@@ -35,10 +35,13 @@ driveModule(
     api(project(":drive:search:domain"))
 
     implementation(libs.androidx.dataStore.preferences)
+    implementation(libs.core.presentation)
+    implementation(project(":drive:announce-event:domain"))
     implementation(project(":drive:crypto-base:domain"))
     implementation(project(":drive:folder:domain"))
     implementation(project(":drive:key:domain"))
     implementation(project(":drive:share:domain"))
+    implementation(project(":drive:worker:data"))
 
     testImplementation(project(":drive:db-test"))
 }

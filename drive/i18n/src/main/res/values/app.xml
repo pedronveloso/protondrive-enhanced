@@ -179,6 +179,17 @@
         <item quantity="one">Downloading %1$d file</item>
         <item quantity="other">Downloading %1$d files</item>
     </plurals>
+    <string name="notification_content_title_search_indexing">Preparing search</string>
+    <!--
+        Variable %1$d is a quantity of files whose name is now searchable
+        Example:
+            "1 file ready to search"
+            "12,340 files ready to search"
+    -->
+    <plurals name="notification_content_text_search_indexing">
+        <item quantity="one">%1$d file ready to search</item>
+        <item quantity="other">%1$d files ready to search</item>
+    </plurals>
     <string name="notification_content_title_download_complete">Download complete</string>
     <string name="notification_content_title_forced_sign_out">Please log in</string>
     <string name="notification_content_text_forced_sign_out">Sorry to interrupt! We had an issue with syncing - please log in again and we\'ll have everything running smoothly.</string>

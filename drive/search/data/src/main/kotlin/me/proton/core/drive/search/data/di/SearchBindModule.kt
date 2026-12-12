@@ -28,7 +28,7 @@ import me.proton.core.drive.search.data.engine.FileNameSearchImpl
 import me.proton.core.drive.search.data.index.ProtonSearchNameDecryptor
 import me.proton.core.drive.search.data.index.SearchNameDecryptor
 import me.proton.core.drive.search.data.repository.SearchDataRepositoryImpl
-import me.proton.core.drive.search.data.manager.NoOpSearchIndexingNotifier
+import me.proton.core.drive.search.data.manager.AnnounceSearchIndexingNotifier
 import me.proton.core.drive.search.data.manager.SearchIndexingManagerImpl
 import me.proton.core.drive.search.data.settings.SearchSettingsImpl
 import me.proton.core.drive.search.domain.usecase.FileNameSearch
@@ -64,5 +64,5 @@ interface SearchBindModule {
     fun bindsSearchIndexingManager(impl: SearchIndexingManagerImpl): SearchIndexingManager
 
     @Binds
-    fun bindsSearchIndexingNotifier(impl: NoOpSearchIndexingNotifier): SearchIndexingNotifier
+    fun bindsSearchIndexingNotifier(impl: AnnounceSearchIndexingNotifier): SearchIndexingNotifier
 }

@@ -20,7 +20,10 @@ package me.proton.core.drive.search.data.worker
 
 import android.content.Context
 import androidx.hilt.work.HiltWorker
+import android.app.Notification
+import android.content.pm.ServiceInfo
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -35,7 +38,13 @@ import me.proton.core.drive.search.domain.entity.SearchIndexStatus
 import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
 import me.proton.core.drive.search.domain.usecase.SearchIndexingNotifier
 import me.proton.core.drive.search.domain.usecase.SearchSettings
+import me.proton.core.drive.announce.event.domain.entity.Event
+import me.proton.core.drive.base.domain.extension.getOrNull
+import me.proton.core.drive.base.domain.util.coRunCatching
+import me.proton.core.drive.notification.domain.entity.NotificationId
 import me.proton.core.drive.share.domain.usecase.GetMainShare
+import me.proton.core.drive.worker.data.usecase.TransferDataNotifier
+import me.proton.core.presentation.app.AppLifecycleProvider
 import me.proton.core.util.kotlin.CoreLogger
 
 /**
@@ -53,12 +62,19 @@ class SearchCrawlWorker @AssistedInject constructor(
     private val notifier: SearchIndexingNotifier,
     private val manager: SearchIndexingManager,
     private val db: SearchDatabase,
+    private val transferDataNotifier: TransferDataNotifier,
+    private val appLifecycleProvider: AppLifecycleProvider,
 ) : CoroutineWorker(appContext, workerParams) {
 
     private val userId = UserId(requireNotNull(inputData.getString(KEY_USER_ID)))
 
+    private val transferDataNotification: kotlin.Result<Pair<NotificationId, Notification>> =
+        transferDataNotifier(userId = userId, event = Event.TransferData)
+
     override suspend fun doWork(): Result {
         if (!settings.enabled(userId).first()) return Result.success()
+        // Android only allows a foreground service to start while the app is visible; once started it goes on
+        if (appLifecycleProvider.state.value == AppLifecycleProvider.State.Foreground) setForeground()
         val shareId = getMainShare(userId).toResult().getOrElse { error ->
             CoreLogger.w(LogTag.DEFAULT, "Search indexing cannot find the main share: ${error.javaClass.simpleName}")
             return Result.retry()
@@ -90,6 +106,18 @@ class SearchCrawlWorker @AssistedInject constructor(
             }
             SearchCrawler.Outcome.RETRY_LATER -> Result.retry()
         }
+    }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = createForegroundInfo().getOrThrow()
+
+    private fun createForegroundInfo(): kotlin.Result<ForegroundInfo> = coRunCatching {
+        val (notificationId, notification) = transferDataNotification.getOrThrow()
+        ForegroundInfo(notificationId.id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    }
+
+    private suspend fun setForeground() {
+        createForegroundInfo().getOrNull(LogTag.NOTIFICATION, "Failed creating foreground info")
+            ?.let { foregroundInfo -> setForeground(foregroundInfo) }
     }
 
     private suspend fun status(shareId: String): SearchIndexStatus =
