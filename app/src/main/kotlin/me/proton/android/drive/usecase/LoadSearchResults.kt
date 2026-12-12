@@ -18,6 +18,13 @@
 
 package me.proton.android.drive.usecase
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import me.proton.android.drive.ui.viewstate.SearchGroup
 import me.proton.core.drive.base.domain.extension.toResult
 import me.proton.core.drive.drivelink.crypto.domain.usecase.GetDecryptedDriveLink
@@ -37,33 +44,54 @@ class LoadSearchResults @Inject constructor(
 ) {
     /** Folders already read, so that groups sharing ancestors do not read them twice. */
     class Cache {
-        internal val folders = mutableMapOf<FolderId, DriveLink.Folder?>()
+        internal val folders = java.util.concurrent.ConcurrentHashMap<FolderId, Deferred<DriveLink.Folder?>>()
+        internal val permits = Semaphore(PARALLEL_READS)
     }
 
-    suspend operator fun invoke(groups: List<SearchResultGroup>, cache: Cache): List<SearchGroup> =
-        groups.mapNotNull { group ->
-            val rows = group.results.mapNotNull { result -> load(result.linkId, cache) }
-            if (rows.isEmpty()) return@mapNotNull null
-            val folder = group.folderId?.let { folderId -> folder(folderId, cache) }
-            // The top folder is not shown as a folder: its group is "My files"
-            val isTop = folder == null || folder.parentId == null
-            SearchGroup(
-                folder = folder.takeUnless { isTop },
-                path = if (isTop || folder == null) "" else path(folder, cache),
-                rows = rows,
-            )
-        }
+    suspend operator fun invoke(groups: List<SearchResultGroup>, cache: Cache): List<SearchGroup> = coroutineScope {
+        groups.map { group -> async { load(group, cache) } }.awaitAll().filterNotNull()
+    }
+
+    private suspend fun load(group: SearchResultGroup, cache: Cache): SearchGroup? = coroutineScope {
+        val rows = group.results
+            .map { result -> async { load(result.linkId, cache) } }
+            .awaitAll()
+            .filterNotNull()
+        if (rows.isEmpty()) return@coroutineScope null
+        val folder = group.folderId?.let { folderId -> folder(folderId, cache) }
+        // The top folder is not shown as a folder: its group is "My files"
+        val isTop = folder == null || folder.parentId == null
+        SearchGroup(
+            folder = folder.takeUnless { isTop },
+            path = if (isTop || folder == null) "" else path(folder, cache),
+            rows = rows,
+        )
+    }
 
     private suspend fun load(linkId: LinkId, cache: Cache): DriveLink? = when (linkId) {
         is FolderId -> folder(linkId, cache)
-        is FileId -> getDecryptedDriveLink(linkId, failOnDecryptionError = false).toResult().getOrNull()
+        is FileId -> cache.permits.withPermit {
+            getDecryptedDriveLink(linkId, failOnDecryptionError = false).toResult().getOrNull()
+        }
         else -> null
     }
 
-    private suspend fun folder(folderId: FolderId, cache: Cache): DriveLink.Folder? =
-        cache.folders.getOrPut(folderId) {
-            getDecryptedDriveLink(folderId.userId, folderId, failOnDecryptionError = false).toResult().getOrNull()
+    /** One read per folder, even when many results ask for it at the same time. */
+    private suspend fun folder(folderId: FolderId, cache: Cache): DriveLink.Folder? = coroutineScope {
+        val mine = CompletableDeferred<DriveLink.Folder?>()
+        val existing = cache.folders.putIfAbsent(folderId, mine)
+        if (existing != null) {
+            existing.await()
+        } else {
+            val link = cache.permits.withPermit {
+                getDecryptedDriveLink(folderId.userId, folderId, failOnDecryptionError = false)
+                    .toResult()
+                    .getOrNull()
+            }
+            mine.complete(link)
+            link
         }
+    }
 
     /** Folders above [folder], without the top folder and without [folder] itself. */
     private suspend fun path(folder: DriveLink.Folder, cache: Cache): String {
@@ -80,5 +108,6 @@ class LoadSearchResults @Inject constructor(
 
     private companion object {
         const val UNREADABLE = "…"
+        const val PARALLEL_READS = 8
     }
 }
