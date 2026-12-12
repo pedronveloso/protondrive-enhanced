@@ -21,6 +21,7 @@ package me.proton.android.drive.usecase
 import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.documentsprovider.domain.usecase.CancelAllExport
 import me.proton.core.drive.drivelink.download.domain.usecase.CancelAllDownload
+import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
 import me.proton.core.drive.upload.domain.usecase.CancelAllUpload
 import javax.inject.Inject
 
@@ -28,11 +29,13 @@ class CancelAllBackgroundWork @Inject constructor(
     private val cancelAllDownload: CancelAllDownload,
     private val cancelAllUpload: CancelAllUpload,
     private val cancelAllExport: CancelAllExport,
+    private val searchIndexingManager: SearchIndexingManager,
 ) {
 
     suspend operator fun invoke(userId: UserId) {
         cancelAllDownload(userId)
         cancelAllUpload(userId)
         cancelAllExport(userId)
+        searchIndexingManager.stop(userId)
     }
 }

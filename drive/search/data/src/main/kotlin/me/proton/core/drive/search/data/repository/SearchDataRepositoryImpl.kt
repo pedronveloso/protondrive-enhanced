@@ -52,6 +52,10 @@ class SearchDataRepositoryImpl @Inject constructor(
             }
         }
 
+    override suspend fun hasSearchData(userId: UserId): Boolean =
+        db.searchDownloadedLinkDao.hasAny(userId) || db.searchIndexEntryDao.hasAny(userId) ||
+            db.searchCrawlFolderDao.hasAny(userId) || db.searchKeyDao.hasAny(userId)
+
     override suspend fun removeSearchData(userId: UserId) = db.inTransaction {
         db.searchDownloadedLinkDao.getRemovableLinks(userId)
             .groupBy { link -> link.shareId }

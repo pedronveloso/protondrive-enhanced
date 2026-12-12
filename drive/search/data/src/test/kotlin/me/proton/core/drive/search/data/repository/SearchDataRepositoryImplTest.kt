@@ -69,6 +69,17 @@ class SearchDataRepositoryImplTest {
     }
 
     @Test
+    fun hasSearchDataOnlyWhenSearchLeftSomething() = runTest {
+        assertEquals(false, repository.hasSearchData(userId))
+
+        download(folder("folder", parent = "root-id"))
+        assertEquals(true, repository.hasSearchData(userId))
+
+        repository.removeSearchData(userId)
+        assertEquals(false, repository.hasSearchData(userId))
+    }
+
+    @Test
     fun aLinkAlreadyStoredIsNotTrackedWhenDownloadedAgain() = runTest {
         download(folder("browsed", parent = "root-id"), file("new", parent = "browsed"))
 

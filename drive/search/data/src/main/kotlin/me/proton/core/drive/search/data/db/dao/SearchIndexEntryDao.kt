@@ -29,6 +29,10 @@ import me.proton.core.drive.search.data.db.entity.SearchIndexEntryEntity
 @Dao
 abstract class SearchIndexEntryDao : BaseDao<SearchIndexEntryEntity>() {
 
+    @Query("SELECT EXISTS(SELECT 1 FROM SearchIndexEntryEntity WHERE user_id = :userId)")
+    abstract suspend fun hasAny(userId: UserId): Boolean
+
+
     @Query("SELECT * FROM SearchIndexEntryEntity WHERE user_id = :userId")
     abstract suspend fun getAll(userId: UserId): List<SearchIndexEntryEntity>
 

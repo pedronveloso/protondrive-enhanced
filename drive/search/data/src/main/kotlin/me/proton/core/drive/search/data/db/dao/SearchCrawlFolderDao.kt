@@ -30,6 +30,10 @@ import me.proton.core.drive.search.data.db.entity.StatusCounts
 @Dao
 abstract class SearchCrawlFolderDao : BaseDao<SearchCrawlFolderEntity>() {
 
+    @Query("SELECT EXISTS(SELECT 1 FROM SearchCrawlFolderEntity WHERE user_id = :userId)")
+    abstract suspend fun hasAny(userId: UserId): Boolean
+
+
     @Query("SELECT * FROM SearchCrawlFolderEntity WHERE user_id = :userId")
     abstract suspend fun getAll(userId: UserId): List<SearchCrawlFolderEntity>
 

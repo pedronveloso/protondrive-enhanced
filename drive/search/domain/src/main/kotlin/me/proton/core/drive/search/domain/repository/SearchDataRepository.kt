@@ -36,5 +36,8 @@ interface SearchDataRepository {
      * Deletes everything search stored for [userId]. A downloaded link is kept while it, or anything below it,
      * has local state (offline, upload, backup, share, ...); a later call removes it once that state is gone.
      */
+    /** False when search left nothing behind: there is nothing to remove. */
+    suspend fun hasSearchData(userId: UserId): Boolean
+
     suspend fun removeSearchData(userId: UserId)
 }

@@ -28,11 +28,13 @@ driveModule(
     hilt = true,
     room = true,
     socialTest = true,
+    workManager = true,
 ) {
     api(project(":drive:base:data"))
     api(project(":drive:link:data"))
     api(project(":drive:search:domain"))
 
+    implementation(libs.androidx.dataStore.preferences)
     implementation(project(":drive:crypto-base:domain"))
     implementation(project(":drive:folder:domain"))
     implementation(project(":drive:key:domain"))
