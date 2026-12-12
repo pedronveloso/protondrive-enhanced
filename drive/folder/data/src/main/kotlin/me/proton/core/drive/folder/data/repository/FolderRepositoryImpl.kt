@@ -89,6 +89,7 @@ class FolderRepositoryImpl @Inject constructor(
         pageIndex: Int,
         pageSize: Int,
         sorting: Sorting,
+        markAsFetched: Boolean,
     ): Result<Pair<List<Link>, SaveAction>> = coRunCatching {
         with(
             api.getFolderChildren(folderId, pageIndex, pageSize, sorting)
@@ -96,16 +97,27 @@ class FolderRepositoryImpl @Inject constructor(
         ) {
             map { linkWithProperties -> linkWithProperties.toLink() } to SaveAction {
                 db.inTransaction {
-                    folderMetadataDao.insertOrUpdate(
-                        userId = folderId.userId,
-                        shareId = folderId.shareId.id,
-                        linkId = folderId.id,
-                        lastFetchChildrenTimestamp = System.currentTimeMillis(),
-                    )
+                    if (markAsFetched) {
+                        folderMetadataDao.insertOrUpdate(
+                            userId = folderId.userId,
+                            shareId = folderId.shareId.id,
+                            linkId = folderId.id,
+                            lastFetchChildrenTimestamp = System.currentTimeMillis(),
+                        )
+                    }
                     folderDao.insertOrUpdate(*toTypedArray())
                 }
             }
         }
+    }
+
+    override suspend fun markFolderChildrenAsFetched(folderId: FolderId) {
+        folderMetadataDao.insertOrUpdate(
+            userId = folderId.userId,
+            shareId = folderId.shareId.id,
+            linkId = folderId.id,
+            lastFetchChildrenTimestamp = System.currentTimeMillis(),
+        )
     }
 
     override suspend fun createFolder(

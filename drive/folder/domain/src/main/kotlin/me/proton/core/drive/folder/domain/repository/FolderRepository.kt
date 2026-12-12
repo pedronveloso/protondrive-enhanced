@@ -45,14 +45,23 @@ interface FolderRepository {
     suspend fun fetchAllFolderChildren(folderId: FolderId): Result<List<Link>>
 
     /**
-     * Fetches list of children of a given folder from the server and stores it into cache
+     * Fetches list of children of a given folder from the server and stores it into cache.
+     *
+     * Saving marks the folder as fetched, unless [markAsFetched] is false: used when the pages are listed one
+     * by one and the folder is only complete after the last one.
      */
     suspend fun fetchFolderChildren(
         folderId: FolderId,
         pageIndex: Int,
         pageSize: Int,
         sorting: Sorting = Sorting.DEFAULT,
+        markAsFetched: Boolean = true,
     ): Result<Pair<List<Link>, SaveAction>>
+
+    /**
+     * Marks the children of a folder as fetched, once the last page saved with `markAsFetched = false` is stored
+     */
+    suspend fun markFolderChildrenAsFetched(folderId: FolderId)
 
     /**
      * Creates new folder
