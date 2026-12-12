@@ -18,6 +18,7 @@
 
 package me.proton.android.drive.db
 
+import me.proton.core.drive.search.data.db.SearchDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import me.proton.android.drive.db.migration.OrphanedShareDataCleanup
@@ -738,6 +739,12 @@ object DriveDatabaseMigrations {
     val MIGRATION_112_113 = object : Migration(112, 113) {
         override fun migrate(db: SupportSQLiteDatabase) {
             PhotoDatabase.MIGRATION_10.migrate(db)
+        }
+    }
+
+    val MIGRATION_113_114 = object : Migration(113, 114) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            SearchDatabase.MIGRATION_0.migrate(db)
         }
     }
 }
