@@ -26,7 +26,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -148,5 +151,35 @@ class SearchViewModelTest {
 
         status.tryEmit(SearchIndexStatus(filesIndexed = 50, foldersListed = 4, foldersPending = 0))
         assertNull(viewModel.viewState.first { it.filesReadyWhileIndexing == null }.filesReadyWhileIndexing)
+    }
+
+    @Test
+    fun anUnrelatedQueryClearsTheResultsWhileItLoads() = runTest {
+        every { loadSearchResults.stream(any(), any(), any()) } returnsMany
+            listOf(flowOf(listOf(found)), flow { awaitCancellation() })
+        val viewModel = viewModel()
+        viewModel.viewState.first { !it.isLoading }
+        viewModel.onQueryChange("Report")
+        viewModel.viewState.first { it.groups.isNotEmpty() }
+
+        viewModel.onQueryChange("Holiday")
+
+        assertEquals(emptyList<SearchGroup>(), viewModel.viewState.first { it.groups.isEmpty() }.groups)
+    }
+
+    @Test
+    fun aLongerQueryKeepsTheResultsWhileItLoads() = runTest {
+        val loading = CompletableDeferred<Unit>()
+        every { loadSearchResults.stream(any(), any(), any()) } returnsMany
+            listOf(flowOf(listOf(found)), flow { loading.complete(Unit); awaitCancellation() })
+        val viewModel = viewModel()
+        viewModel.viewState.first { !it.isLoading }
+        viewModel.onQueryChange("Report")
+        viewModel.viewState.first { it.groups.isNotEmpty() }
+
+        viewModel.onQueryChange("Report 2024")
+        loading.await()
+
+        assertEquals(listOf(found), viewModel.viewState.value.groups)
     }
 }

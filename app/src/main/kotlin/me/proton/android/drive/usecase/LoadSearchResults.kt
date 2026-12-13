@@ -26,6 +26,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,8 +40,8 @@ import me.proton.core.drive.drivelink.crypto.domain.usecase.GetDecryptedDriveLin
 import me.proton.core.drive.drivelink.domain.entity.DriveLink
 import me.proton.core.drive.link.domain.entity.FileId
 import me.proton.core.drive.link.domain.entity.FolderId
-import me.proton.core.drive.link.domain.entity.LinkId
 import me.proton.core.drive.link.domain.extension.userId
+import me.proton.core.drive.search.domain.entity.SearchResult
 import me.proton.core.drive.search.domain.entity.SearchResultGroup
 import javax.inject.Inject
 
@@ -48,11 +49,18 @@ import javax.inject.Inject
 class LoadSearchResults @Inject constructor(
     private val getDecryptedDriveLink: GetDecryptedDriveLink,
 ) {
-    /** Folders already read, so that groups sharing ancestors do not read them twice. */
+    /**
+     * Links already read, so that groups sharing a folder do not read it twice and a refreshed index does not
+     * read everything again. An entry is kept only for the [SearchResult.version] it was read for: a link
+     * renamed or moved since is read again.
+     */
     class Cache {
         internal val folders = java.util.concurrent.ConcurrentHashMap<FolderId, Deferred<DriveLink.Folder?>>()
-        internal val files = java.util.concurrent.ConcurrentHashMap<FileId, DriveLink>()
+        internal val folderVersions = java.util.concurrent.ConcurrentHashMap<FolderId, String>()
+        internal val files = java.util.concurrent.ConcurrentHashMap<FileId, Versioned>()
         internal val permits = Semaphore(PARALLEL_READS)
+
+        internal class Versioned(val version: String, val link: DriveLink)
     }
 
     /**
@@ -76,7 +84,7 @@ class LoadSearchResults @Inject constructor(
         if (groups.isEmpty()) send(emptyList())
         val loaded = arrayOfNulls<SearchGroup>(groups.size)
         val lock = Mutex()
-        groups.forEachIndexed { index, group ->
+        groups.mapIndexed { index, group ->
             launch {
                 val result = load(group, cache, pathOf) ?: return@launch
                 lock.withLock {
@@ -84,15 +92,17 @@ class LoadSearchResults @Inject constructor(
                     send(loaded.filterNotNull())
                 }
             }
-        }
+        }.joinAll()
+        // Every group was found but none could be read: the previous results must go as well
+        if (groups.isNotEmpty() && loaded.all { it == null }) send(emptyList())
     }
 
     private suspend fun load(group: SearchResultGroup, cache: Cache, pathOf: (FolderId) -> String): SearchGroup? =
         coroutineScope {
             // The folder is read together with the rows, so that groups at the top are ready first
-            val folderRead = group.folderId?.let { id -> async { folder(id, cache) } }
+            val folderRead = group.folderId?.let { id -> async { folder(id, group.folderVersion, cache) } }
             val rows = group.results
-                .map { result -> async { load(result.linkId, cache) } }
+                .map { result -> async { load(result, cache) } }
                 .awaitAll()
                 .filterNotNull()
             val folderId = group.folderId
@@ -107,11 +117,12 @@ class LoadSearchResults @Inject constructor(
             )
         }
 
-    private suspend fun load(linkId: LinkId, cache: Cache): DriveLink? = when (linkId) {
-        is FolderId -> folder(linkId, cache)
-        is FileId -> cache.files[linkId] ?: cache.permits.withPermit {
-            getDecryptedDriveLink(linkId, failOnDecryptionError = false).toResult().getOrNull()
-        }?.also { cache.files[linkId] = it }
+    private suspend fun load(result: SearchResult, cache: Cache): DriveLink? = when (val linkId = result.linkId) {
+        is FolderId -> folder(linkId, result.version, cache)
+        is FileId -> cache.files[linkId]?.takeIf { cached -> cached.version == result.version }?.link
+            ?: cache.permits.withPermit {
+                getDecryptedDriveLink(linkId, failOnDecryptionError = false).toResult().getOrNull()
+            }?.also { link -> cache.files[linkId] = Cache.Versioned(result.version, link) }
         else -> null
     }
 
@@ -119,7 +130,10 @@ class LoadSearchResults @Inject constructor(
      * One read per folder, even when many results ask for it at the same time.
      * A read that was cancelled (the search restarted) is forgotten, never left for others to wait on.
      */
-    private suspend fun folder(folderId: FolderId, cache: Cache): DriveLink.Folder? {
+    private suspend fun folder(folderId: FolderId, version: String, cache: Cache): DriveLink.Folder? {
+        // Read for another version of the folder (renamed, moved): forget it
+        val known = cache.folderVersions.put(folderId, version)
+        if (known != null && known != version) cache.folders.remove(folderId)
         while (true) {
             val mine = CompletableDeferred<DriveLink.Folder?>()
             val existing = cache.folders.putIfAbsent(folderId, mine)

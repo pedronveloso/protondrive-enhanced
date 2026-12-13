@@ -176,4 +176,44 @@ class LoadSearchResultsTest {
 
         assertEquals(listOf(emptyList<Any>()), emitted)
     }
+
+    @Test
+    fun streamClearsThePreviousResultsWhenNoGroupCanBeRead() = runTest {
+        val emitted = load.stream(listOf(group("y2024", "gone")), LoadSearchResults.Cache(), paths).toList()
+
+        assertEquals(listOf(emptyList<Any>()), emitted)
+    }
+
+    @Test
+    fun aLinkRenamedSinceItWasReadIsReadAgain() = runTest {
+        val cache = LoadSearchResults.Cache()
+        fun group(version: String) = SearchResultGroup(
+            folderId = FolderId(shareId, "y2024"),
+            results = listOf(SearchResult(FileId(shareId, "a"), FolderId(shareId, "y2024"), SearchMatch.PREFIX, 0, version)),
+        )
+
+        load(listOf(group("v1")), cache, paths)
+        load(listOf(group("v1")), cache, paths)
+        verify(exactly = 1) { getDecryptedDriveLink(eq(FileId(shareId, "a")), any()) }
+
+        load(listOf(group("v2")), cache, paths)
+        verify(exactly = 2) { getDecryptedDriveLink(eq(FileId(shareId, "a")), any()) }
+    }
+
+    @Test
+    fun aFolderRenamedSinceItWasReadIsReadAgain() = runTest {
+        val cache = LoadSearchResults.Cache()
+        fun group(version: String) = SearchResultGroup(
+            folderId = FolderId(shareId, "y2024"),
+            results = listOf(SearchResult(FileId(shareId, "a"), FolderId(shareId, "y2024"), SearchMatch.PREFIX, 0)),
+            folderVersion = version,
+        )
+
+        load(listOf(group("v1")), cache, paths)
+        load(listOf(group("v1")), cache, paths)
+        verify(exactly = 1) { getDecryptedDriveLink(any<UserId>(), eq(FolderId(shareId, "y2024")), any()) }
+
+        load(listOf(group("v2")), cache, paths)
+        verify(exactly = 2) { getDecryptedDriveLink(any<UserId>(), eq(FolderId(shareId, "y2024")), any()) }
+    }
 }

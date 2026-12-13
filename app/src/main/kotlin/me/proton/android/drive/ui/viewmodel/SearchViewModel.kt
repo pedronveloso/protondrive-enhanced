@@ -66,6 +66,8 @@ class SearchViewModel @Inject constructor(
     private val query = MutableStateFlow(savedStateHandle.get<String>(KEY_QUERY).orEmpty())
     private val session = MutableStateFlow<SearchSession?>(null)
     private val cache = LoadSearchResults.Cache()
+    /** The query whose results are on the screen. */
+    private var groupsFor: String? = null
     private val loadingResults = MutableStateFlow(false)
     private val openFailed = MutableStateFlow(false)
     private val status = searchIndexingManager.status(userId)
@@ -77,8 +79,16 @@ class SearchViewModel @Inject constructor(
     ) { text, session -> text to session }
         .transformLatest { (text, session) ->
             if (session == null || text.isBlank()) {
+                groupsFor = null
                 emit(emptyList())
             } else {
+                // Results of an unrelated query must not stay while the new ones load; a longer or shorter
+                // version of the same text keeps the list steady
+                val shown = groupsFor
+                if (shown != null && !text.startsWith(shown, ignoreCase = true) && !shown.startsWith(text, ignoreCase = true)) {
+                    emit(emptyList())
+                }
+                groupsFor = text
                 loadingResults.value = true
                 try {
                     val found = withContext(Dispatchers.Default) { session.search(text) }

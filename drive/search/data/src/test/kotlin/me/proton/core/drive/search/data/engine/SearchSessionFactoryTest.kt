@@ -216,4 +216,24 @@ class SearchSessionFactoryTest {
         assertEquals(emptyList<Any>(), factory.create(userId, shareId).search("alpha"))
         assertEquals(emptySet<String>(), nameCache.get(userId, shareId).keys)
     }
+
+    @Test
+    fun theVersionOfAResultChangesWithARenameOrAMove() = runTest {
+        link("docs", "Docs", type = 1L)
+        link("a", "Alpha.pdf")
+        indexer.indexPending(userId, shareId)
+        suspend fun version() = factory.create(userId, shareId).search("alpha").single().results.single().version
+
+        val first = version()
+        assertEquals(first, version())
+
+        link("a", "Alpha two.pdf")
+        indexer.indexPending(userId, shareId)
+        val renamed = version()
+        assertTrue(first != renamed)
+
+        link("a", "Alpha two.pdf", parent = "docs")
+        indexer.indexPending(userId, shareId)
+        assertTrue(renamed != version())
+    }
 }

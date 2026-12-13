@@ -28,11 +28,15 @@ data class SearchResult(
     val match: SearchMatch,
     /** Higher is more recent. */
     val modified: Long,
+    /** Changes when the link is renamed, moved or modified: what was read for another version is out of date. */
+    val version: String = "",
 )
 
 data class SearchResultGroup(
     val folderId: FolderId?,
     val results: List<SearchResult>,
+    /** The [SearchResult.version] of the folder itself, empty when it is not known. */
+    val folderVersion: String = "",
 )
 
 object SearchResultGrouper {

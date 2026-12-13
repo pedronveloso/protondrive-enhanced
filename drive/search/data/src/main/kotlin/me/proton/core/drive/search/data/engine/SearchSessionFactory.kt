@@ -102,7 +102,10 @@ class SearchSessionFactory @Inject constructor(
     }
 
     /** [folderName] is kept for folders only: it is what the path of a result is made of. */
-    internal class Entry(val link: IndexedLink, val normalizedName: String, val folderName: String? = null)
+    internal class Entry(val link: IndexedLink, val normalizedName: String, val folderName: String? = null) {
+        /** Differs after a rename (the fingerprint), a move or a change of the link. */
+        val version: String = "${link.fingerprint}|${link.parentId}|${link.lastModified}"
+    }
 
     private object EmptySession : SearchSession {
         override fun search(query: String): List<SearchResultGroup> = emptyList()
@@ -142,10 +145,13 @@ class SearchSessionFactory @Inject constructor(
                         parentId = entry.link.parentId?.let { parentId -> FolderId(shareId, parentId) },
                         match = match,
                         modified = entry.link.lastModified,
+                        version = entry.version,
                     )
                 }
             }
-            return SearchResultGrouper.group(results)
+            return SearchResultGrouper.group(results).map { group ->
+                group.copy(folderVersion = group.folderId?.let { id -> folders[id.id]?.version }.orEmpty())
+            }
         }
     }
 
