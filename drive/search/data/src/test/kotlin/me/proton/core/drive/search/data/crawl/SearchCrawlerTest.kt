@@ -64,6 +64,8 @@ class SearchCrawlerTest {
     private val server = mutableMapOf<String, List<LinkEntity>>()
     private val failing = mutableSetOf<String>()
     private val missing = mutableSetOf<String>()
+    /** Folders deleted while their page is being stored. */
+    private val deletedWhileListed = mutableSetOf<String>()
     private val requests = mutableListOf<Pair<String, Int>>()
     private val fetched = mutableListOf<String>()
     private val notFound = mutableListOf<String>()
@@ -85,6 +87,8 @@ class SearchCrawlerTest {
                     Result.success(
                         children.map { entity -> link(entity) } to SaveAction {
                             children.forEach { entity -> db.driveLinkDao.insertOrUpdate(entity) }
+                            // The folder goes away between its page and the record of the crawl
+                            if (folderId in deletedWhileListed) db.driveLinkDao.delete(userId, shareId, listOf(folderId))
                         }
                     )
                 }
@@ -213,6 +217,19 @@ class SearchCrawlerTest {
         crawl()
 
         assertEquals(listOf("gone"), notFound)
+    }
+
+    @Test
+    fun aFolderDeletedWhileItIsListedDoesNotStopTheCrawl() = runTest {
+        server["root-id"] = listOf(entity("doomed", "root-id", 1L), entity("kept", "root-id", 1L))
+        server["doomed"] = listOf(entity("x", "doomed"))
+        server["kept"] = listOf(entity("y", "kept"))
+        deletedWhileListed += "doomed"
+
+        assertEquals(Outcome.FINISHED, crawl())
+
+        assertEquals(true, "kept" in fetched)
+        assertNull(db.searchCrawlFolderDao.getAll(userId).firstOrNull { it.folderId == "doomed" })
     }
 
     @Test

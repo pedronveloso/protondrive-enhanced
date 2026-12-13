@@ -26,7 +26,9 @@ import me.proton.core.drive.db.test.mainShareId
 import me.proton.core.drive.db.test.myFiles
 import me.proton.core.drive.db.test.userId
 import me.proton.core.drive.search.data.db.entity.SearchCrawlFolderEntity
+import me.proton.core.drive.search.data.db.entity.SearchDownloadedLinkEntity
 import me.proton.core.drive.search.data.db.entity.SearchIndexEntryEntity
+import me.proton.core.drive.search.data.db.entity.SearchKeyEntity
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -57,5 +59,27 @@ class SearchDatabaseCascadeTest {
 
         assertEquals(0, database.db.searchIndexEntryDao.getAll(userId).size)
         assertEquals(0, database.db.searchCrawlFolderDao.getAll(userId).size)
+    }
+
+    @Test
+    fun removingTheAccountRemovesAllTheSearchRows() = runTest {
+        database.myFiles {
+            folder("folder-id") {
+                file("file-id")
+            }
+        }
+        val db = database.db
+        val shareId = mainShareId.id
+        db.searchCrawlFolderDao.insertOrUpdate(SearchCrawlFolderEntity(userId, shareId, "folder-id", 0, null, 0, 0L, 0L))
+        db.searchIndexEntryDao.insertOrUpdate(SearchIndexEntryEntity(userId, shareId, "file-id", "fingerprint", null, 0))
+        db.searchDownloadedLinkDao.insertOrIgnore(SearchDownloadedLinkEntity(userId, shareId, "file-id"))
+        db.searchKeyDao.insertOrUpdate(SearchKeyEntity(userId, ByteArray(32), ByteArray(12)))
+
+        db.accountDao().delete(userId)
+
+        assertEquals(0, db.searchIndexEntryDao.getAll(userId).size)
+        assertEquals(0, db.searchCrawlFolderDao.getAll(userId).size)
+        assertEquals(0, db.searchDownloadedLinkDao.getAll(userId).size)
+        assertEquals(0, db.searchKeyDao.getAll(userId).size)
     }
 }

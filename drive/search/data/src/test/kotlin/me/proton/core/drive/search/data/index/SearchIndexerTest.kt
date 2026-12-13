@@ -18,7 +18,15 @@
 
 package me.proton.core.drive.search.data.index
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import me.proton.core.domain.entity.UserId
+import java.util.concurrent.atomic.AtomicInteger
 import me.proton.core.drive.db.test.DriveDatabaseRule
 import me.proton.core.drive.db.test.NullableLinkEntity
 import me.proton.core.drive.db.test.mainShareId
@@ -166,5 +174,53 @@ class SearchIndexerTest {
         assertEquals(false, oldBlob.contentEquals(blob))
         val newKey = restartedProvider.get(userId)!!
         assertEquals("A", SearchNameCipher().decrypt(newKey, SearchNameCipher.associatedData(userId.id, shareId, "a"), blob))
+    }
+
+    @Test
+    fun twoPassesAtTheSameTimeRunOneAfterTheOtherAndIndexEachLinkOnce() = runTest {
+        link("a", "enc:A")
+        link("b", "enc:B")
+        val active = AtomicInteger()
+        val most = AtomicInteger()
+        val slow = object : SearchNameDecryptor {
+            override suspend fun decrypt(userId: UserId, shareId: String, parentId: String, encryptedNames: List<String>): List<String?> {
+                most.set(maxOf(most.get(), active.incrementAndGet()))
+                delay(100)
+                active.decrementAndGet()
+                return encryptedNames.map { name -> name.removePrefix("enc:") }
+            }
+        }
+        val slowIndexer = SearchIndexer(db, keyProvider, SearchNameCipher(), slow)
+
+        val written = listOf(
+            async { slowIndexer.indexPending(userId, shareId) },
+            async { slowIndexer.indexPending(userId, shareId) },
+        ).awaitAll()
+
+        assertEquals(1, most.get())
+        assertEquals(2, written.sum())
+        assertEquals(setOf("a", "b"), entries().keys)
+    }
+
+    @Test
+    fun aBatchThatCannotBeWrittenEndsThePass() = runTest {
+        link("a", "enc:A")
+        // The link goes away while its name is being decrypted, so nothing can be stored for it
+        val deleting = object : SearchNameDecryptor {
+            override suspend fun decrypt(userId: UserId, shareId: String, parentId: String, encryptedNames: List<String>): List<String?> {
+                db.driveLinkDao.delete(userId, shareId, listOf("a"))
+                return encryptedNames.map { name -> name.removePrefix("enc:") }
+            }
+        }
+
+        // Real time: the pass runs on another dispatcher, a virtual timeout would fire at once
+        val written = withContext(Dispatchers.Default.limitedParallelism(1)) {
+            withTimeout(10_000) {
+                SearchIndexer(db, keyProvider, SearchNameCipher(), deleting).indexPending(userId, shareId)
+            }
+        }
+
+        assertEquals(0, written)
+        assertEquals(emptySet<String>(), entries().keys)
     }
 }
