@@ -34,9 +34,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -154,36 +159,37 @@ private fun SearchField(
                 tint = ProtonTheme.colors.iconNorm,
             )
         }
-        TextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier
-                .weight(1f)
-                .focusRequester(focusRequester),
-            singleLine = true,
-            placeholder = { Text(stringResource(I18N.string.search_hint), style = ProtonTheme.typography.defaultNorm) },
-            textStyle = ProtonTheme.typography.defaultNorm,
-            // Names and queries are private: do not let the keyboard learn them
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(
-                            painter = painterResource(CorePresentation.drawable.ic_proton_cross),
-                            contentDescription = stringResource(I18N.string.search_clear_action),
-                            tint = ProtonTheme.colors.iconWeak,
-                        )
+        NoPersonalizedLearning {
+            TextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focusRequester),
+                singleLine = true,
+                placeholder = { Text(stringResource(I18N.string.search_hint), style = ProtonTheme.typography.defaultNorm) },
+                textStyle = ProtonTheme.typography.defaultNorm,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(
+                                painter = painterResource(CorePresentation.drawable.ic_proton_cross),
+                                contentDescription = stringResource(I18N.string.search_clear_action),
+                                tint = ProtonTheme.colors.iconWeak,
+                            )
+                        }
                     }
-                }
-            },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = ProtonTheme.colors.backgroundNorm,
-                unfocusedContainerColor = ProtonTheme.colors.backgroundNorm,
-                focusedIndicatorColor = ProtonTheme.colors.backgroundNorm,
-                unfocusedIndicatorColor = ProtonTheme.colors.backgroundNorm,
-            ),
-        )
+                },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = ProtonTheme.colors.backgroundNorm,
+                    unfocusedContainerColor = ProtonTheme.colors.backgroundNorm,
+                    focusedIndicatorColor = ProtonTheme.colors.backgroundNorm,
+                    unfocusedIndicatorColor = ProtonTheme.colors.backgroundNorm,
+                ),
+            )
+        }
     }
 }
 
@@ -267,4 +273,26 @@ private fun Message(titleResId: Int, descriptionResId: Int) {
 @Composable
 private fun Centered(content: @Composable () -> Unit) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+}
+
+/**
+ * Asks the keyboard not to learn from what is typed inside [content]: names and queries are private.
+ * Turning off auto-correct alone does not do that, the flag has to be set on the editor itself.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun NoPersonalizedLearning(content: @Composable () -> Unit) {
+    InterceptPlatformTextInput(
+        interceptor = { request, nextHandler ->
+            nextHandler.startInputMethod(
+                object : PlatformTextInputMethodRequest {
+                    override fun createInputConnection(outAttrs: EditorInfo): InputConnection =
+                        request.createInputConnection(outAttrs).also {
+                            outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                        }
+                }
+            )
+        },
+        content = content,
+    )
 }
