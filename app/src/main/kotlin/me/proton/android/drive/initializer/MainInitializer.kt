@@ -57,6 +57,7 @@ class MainInitializer : Initializer<Unit> {
         TelemetryInitializer::class.java,
         CleanupInitializer::class.java,
         TagsMigrationInitializer::class.java,
+        SearchIndexInitializer::class.java,
         PingActiveUserInitializer::class.java,
         LogInterceptorInitializer::class.java,
         AccountReadyObserverInitializer::class.java,

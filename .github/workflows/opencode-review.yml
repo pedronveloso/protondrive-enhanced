@@ -1,0 +1,71 @@
+name: opencode-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.user.login != 'dependabot[bot]' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REVIEW_PROMPT: |
+        Review this pull request following the repository guidelines in AGENTS.md.
+        Be efficient: run `gh pr diff` once, read only the files the diff touches, and
+        do not explore the rest of the repository. Do not run builds (Gradle is blocked).
+        - Check for correctness and potential bugs
+        - Flag any log call, exception message or tag that includes file names, paths,
+          queries, emails or tokens (see AGENTS.md, "Logging & privacy")
+        - Check Room changes: schema version bump, migration, and exported schema files
+        - Note missing or insufficient tests, and whether regression tests were
+          added for fixed bugs
+        - Flag secrets, private.properties values, or debug-only settings that could
+          leak into release builds
+        - Suggest concrete, actionable improvements with file references
+        Post the resulting review on the pull request.
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The reviewer runs shell commands on the diff, so it gets no stored token
+          persist-credentials: false
+
+      - name: Run OpenCode review
+        id: review
+        continue-on-error: true
+        timeout-minutes: 13
+        uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a # latest
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          model: opencode/deepseek-v4.1-flash-free
+          agent: pr-review
+          use_github_token: true
+          prompt: ${{ env.REVIEW_PROMPT }}
+
+      # Free models are rate limited and can stall; retry once on a different provider.
+      - name: Retry OpenCode review with fallback model
+        if: steps.review.outcome != 'success'
+        timeout-minutes: 14
+        uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a # latest
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          model: opencode/glm-5.3-flash-free
+          agent: pr-review
+          use_github_token: true
+          prompt: ${{ env.REVIEW_PROMPT }}

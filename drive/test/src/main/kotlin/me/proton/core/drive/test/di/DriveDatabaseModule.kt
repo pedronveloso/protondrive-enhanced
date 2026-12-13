@@ -83,6 +83,7 @@ import me.proton.drive.android.settings.data.db.AppUiSettingsDatabase
 import javax.inject.Singleton
 import me.proton.core.drive.observability.data.db.ObservabilityDatabase as DriveObservabilityDatabase
 import me.proton.core.drive.recently.accessed.data.db.RecentlyAccessedDatabase
+import me.proton.core.drive.search.data.db.SearchDatabase
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -261,4 +262,7 @@ abstract class DriveDatabaseBindsModule {
 
     @Binds
     abstract fun provideRecentlyAccessedDatabase(appDatabase: DriveDatabase): RecentlyAccessedDatabase
+
+    @Binds
+    abstract fun provideSearchDatabase(appDatabase: DriveDatabase): SearchDatabase
 }

@@ -46,6 +46,7 @@ import me.proton.core.drive.base.presentation.component.ProtonSettingsItem
 import me.proton.core.drive.base.presentation.component.TopAppBar
 import me.proton.core.drive.base.presentation.theme.DriveTheme
 import me.proton.core.drive.settings.presentation.component.AccountSettingsItem
+import me.proton.core.drive.base.presentation.component.ProtonSettingsToggleItem
 import me.proton.core.drive.settings.presentation.component.CrashReportSettingToggleItem
 import me.proton.core.drive.settings.presentation.component.DebugSettings
 import me.proton.core.drive.settings.presentation.component.ExternalSettingsEntry
@@ -158,6 +159,24 @@ fun Settings(
                             onLinkClicked = viewEvent.onLinkClicked
                         )
                     }
+                }
+            }
+
+            viewState.search?.let { search ->
+                ProtonSettingsHeader(title = I18N.string.settings_section_search)
+                ProtonSettingsToggleItem(
+                    name = stringResource(id = I18N.string.settings_search_enabled_title),
+                    hint = stringResource(id = I18N.string.settings_search_enabled_hint),
+                    value = search.enabled,
+                    onToggle = viewEvent.onSearchEnabled,
+                )
+                if (search.enabled) {
+                    ProtonSettingsToggleItem(
+                        name = stringResource(id = I18N.string.settings_search_wifi_only_title),
+                        hint = stringResource(id = I18N.string.settings_search_wifi_only_hint),
+                        value = search.wifiOnly,
+                        onToggle = viewEvent.onSearchWifiOnly,
+                    )
                 }
             }
 

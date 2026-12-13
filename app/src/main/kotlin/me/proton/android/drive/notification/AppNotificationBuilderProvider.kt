@@ -24,6 +24,7 @@ import me.proton.android.drive.usecase.notification.DownloadNotificationBuilder
 import me.proton.android.drive.usecase.notification.DownloadFileProgressNotificationBuilder
 import me.proton.android.drive.usecase.notification.ForcedSignOutNotificationBuilder
 import me.proton.android.drive.usecase.notification.NoSpaceLeftOnDeviceNotificationBuilder
+import me.proton.android.drive.usecase.notification.SearchIndexingNotificationBuilder
 import me.proton.android.drive.usecase.notification.StorageFullNotificationBuilder
 import me.proton.android.drive.usecase.notification.UploadNotificationBuilder
 import me.proton.core.drive.announce.event.domain.entity.Event
@@ -40,6 +41,7 @@ class AppNotificationBuilderProvider @Inject constructor(
     private val forcedSignOutNotificationBuilder: ForcedSignOutNotificationBuilder,
     private val noSpaceLeftOnDeviceNotificationBuilder: NoSpaceLeftOnDeviceNotificationBuilder,
     private val backupNotificationBuilder: BackupNotificationBuilder,
+    private val searchIndexingNotificationBuilder: SearchIndexingNotificationBuilder,
 ) : NotificationBuilderProvider {
 
     @Suppress("UNCHECKED_CAST")
@@ -81,6 +83,11 @@ class AppNotificationBuilderProvider @Inject constructor(
             backupNotificationBuilder(
                 notificationId = requireIsInstance(notificationId),
                 event = events.first() as Event.Backup,
+            )
+        events.isNotEmpty() && events.all { it is Event.SearchIndexing } ->
+            searchIndexingNotificationBuilder(
+                notificationId = requireIsInstance(notificationId),
+                event = events.last() as Event.SearchIndexing,
             )
         else -> error("Unhandled notification events")
     }

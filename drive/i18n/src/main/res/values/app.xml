@@ -179,6 +179,35 @@
         <item quantity="one">Downloading %1$d file</item>
         <item quantity="other">Downloading %1$d files</item>
     </plurals>
+    <string name="search_hint">Search in My files</string>
+    <string name="search_action">Search</string>
+    <string name="search_clear_action">Clear search</string>
+    <string name="search_empty_title">Search by file or folder name</string>
+    <string name="search_empty_description">Type a name to find files and folders in My files.</string>
+    <string name="search_no_results_title">No results</string>
+    <string name="search_no_results_description">Nothing in My files matches this name.</string>
+    <string name="search_group_root">My files</string>
+    <!--
+        Variable %1$d is a quantity of files and folders whose name can already be searched
+        Example:
+            "Still preparing search. 1 item ready, results may be incomplete."
+            "Still preparing search. 12,340 items ready, results may be incomplete."
+    -->
+    <plurals name="search_indexing_banner">
+        <item quantity="one">Still preparing search. %1$d item ready, results may be incomplete.</item>
+        <item quantity="other">Still preparing search. %1$d items ready, results may be incomplete.</item>
+    </plurals>
+    <string name="notification_content_title_search_indexing">Preparing search</string>
+    <!--
+        Variable %1$d is a quantity of files and folders whose name is now searchable
+        Example:
+            "1 item ready to search"
+            "12,340 items ready to search"
+    -->
+    <plurals name="notification_content_text_search_indexing">
+        <item quantity="one">%1$d item ready to search</item>
+        <item quantity="other">%1$d items ready to search</item>
+    </plurals>
     <string name="notification_content_title_download_complete">Download complete</string>
     <string name="notification_content_title_forced_sign_out">Please log in</string>
     <string name="notification_content_text_forced_sign_out">Sorry to interrupt! We had an issue with syncing - please log in again and we\'ll have everything running smoothly.</string>

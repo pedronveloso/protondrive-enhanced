@@ -1,0 +1,69 @@
+/*
+ * Copyright (c) 2026 Proton AG.
+ * This file is part of Proton Core.
+ *
+ * Proton Core is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Proton Core is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Proton Core.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package me.proton.android.drive.usecase.notification
+
+import android.content.Context
+import androidx.core.app.NotificationCompat
+import androidx.core.net.toUri
+import dagger.hilt.android.qualifiers.ApplicationContext
+import me.proton.android.drive.extension.deepLinkBaseUrl
+import me.proton.android.drive.ui.navigation.Screen
+import me.proton.core.drive.announce.event.domain.entity.Event
+import me.proton.core.drive.notification.domain.entity.NotificationId
+import me.proton.core.drive.search.domain.entity.SearchIndexStatus
+import javax.inject.Inject
+import me.proton.core.drive.i18n.R as I18N
+
+/** A silent progress notification shown while file names are being indexed. It only counts, it never names a file. */
+class SearchIndexingNotificationBuilder @Inject constructor(
+    @param:ApplicationContext private val appContext: Context,
+    private val commonBuilder: CommonNotificationBuilder,
+    private val contentIntent: CreateContentPendingIntent,
+) {
+    operator fun invoke(
+        notificationId: NotificationId.User,
+        event: Event.SearchIndexing,
+    ): NotificationCompat.Builder {
+        val progress = SearchIndexStatus(event.itemsIndexed, event.foldersListed, event.foldersPending).progress
+        return commonBuilder(notificationId, event)
+            .setContentTitle(appContext.getString(I18N.string.notification_content_title_search_indexing))
+            .setContentText(
+                appContext.resources.getQuantityString(
+                    I18N.plurals.notification_content_text_search_indexing,
+                    event.itemsIndexed.toInt(),
+                    event.itemsIndexed.toInt(),
+                )
+            )
+            .setProgress(PROGRESS_MAX, ((progress ?: 0f) * PROGRESS_MAX).toInt(), progress == null)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(
+                contentIntent(
+                    notificationId = notificationId,
+                    uri = "${appContext.deepLinkBaseUrl}/${Screen.Files(notificationId.channel.userId)}".toUri(),
+                )
+            )
+    }
+
+    private companion object {
+        const val PROGRESS_MAX = 100
+    }
+}

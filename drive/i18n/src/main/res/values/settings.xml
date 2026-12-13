@@ -40,6 +40,11 @@
         <item quantity="other">After %1$d days</item>
     </plurals>
     <string name="settings_section_backup">Backup</string>
+    <string name="settings_section_search">Search</string>
+    <string name="settings_search_enabled_title">Search in My files</string>
+    <string name="settings_search_enabled_hint">Keeps an encrypted list of your file names on this device so that search is fast. Turning it off deletes the list.</string>
+    <string name="settings_search_wifi_only_title">Prepare search on Wi-Fi only</string>
+    <string name="settings_search_wifi_only_hint">Build the list of file names only on unmetered networks.</string>
     <string name="settings_photos_backup">@string/photos_backup_title</string>
     <string name="settings_photos_backup_folders_title">Upload from</string>
     <!--

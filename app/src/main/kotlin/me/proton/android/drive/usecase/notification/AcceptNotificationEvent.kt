@@ -37,6 +37,8 @@ class AcceptNotificationEvent @Inject constructor(
 
             is Event.Download -> true
             is Event.DownloadFileProgress -> true
+            // Nothing to end when no progress notification is shown
+            is Event.SearchIndexing -> !newEvent.finished || newEvent.exists(notificationId)
             is Event.ForcedSignOut -> true
             is Event.NoSpaceLeftOnDevice -> true
             is Event.Backup -> !newEvent.completedWithoutUpload

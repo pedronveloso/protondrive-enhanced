@@ -182,6 +182,18 @@ sealed class Event {
         override val occurredAt: TimestampMs = TimestampMs()
     }
 
+    /** Progress of the background indexing of file names. [finished] ends the notification. */
+    @Serializable
+    data class SearchIndexing(
+        val itemsIndexed: Long,
+        val foldersListed: Long,
+        val foldersPending: Long,
+        val finished: Boolean = false,
+    ) : Event() {
+        override val id: String = "$EVENT_ID_PREFIX${this.javaClass.simpleName.uppercase()}_1"
+        override val occurredAt: TimestampMs = TimestampMs()
+    }
+
     sealed class RecentlyAccessed : Event() {
 
         data class FileInfoOpened(val linkId: LinkId) : RecentlyAccessed() {

@@ -118,6 +118,7 @@ fun HomeScreen(
     navigateToAlbum: (AlbumId) -> Unit,
     navigateToBlackFriday2026Promo: () -> Unit,
     navigateToUpsellPromo: () -> Unit,
+    navigateToSearch: () -> Unit,
     navigateToAppPromo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -177,6 +178,7 @@ fun HomeScreen(
             navigateToAlbum = navigateToAlbum,
             navigateToBlackFriday2026Promo = navigateToBlackFriday2026Promo,
             navigateToUpsellPromo = navigateToUpsellPromo,
+            navigateToSearch = navigateToSearch,
             arguments = arguments,
             viewState = currentViewState,
             viewEvent = viewEvent,
@@ -220,6 +222,7 @@ internal fun Home(
     navigateToAlbum: (AlbumId) -> Unit,
     navigateToBlackFriday2026Promo: () -> Unit,
     navigateToUpsellPromo: () -> Unit,
+    navigateToSearch: () -> Unit,
 ) {
     val homeScaffoldState = rememberHomeScaffoldState()
     val isDrawerOpen = with(homeScaffoldState.drawerState) {
@@ -338,6 +341,7 @@ internal fun Home(
                                 navigateToAlbum,
                                 navigateToBlackFriday2026Promo,
                                 navigateToUpsellPromo,
+                                navigateToSearch,
                                 isTabTransitionsEnabled = isTabTransitionsEnabled,
                                 tabRoutes = tabRoutes,
                             )

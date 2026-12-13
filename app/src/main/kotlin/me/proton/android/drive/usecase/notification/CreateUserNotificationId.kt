@@ -43,6 +43,8 @@ class CreateUserNotificationId @Inject constructor() {
             Channel.Type.BACKGROUND
         )
 
+        is Event.SearchIndexing -> event.createNotificationId(userId, Channel.Type.BACKGROUND)
+
         else -> event.createNotificationId(userId)
     }
 }

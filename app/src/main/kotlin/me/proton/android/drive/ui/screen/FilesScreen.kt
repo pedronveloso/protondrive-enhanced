@@ -42,6 +42,7 @@ import me.proton.core.drive.files.presentation.component.DriveLinksFlow
 import me.proton.core.drive.files.presentation.component.Files
 import me.proton.core.drive.files.presentation.component.TopAppBar
 import me.proton.core.drive.link.domain.entity.FileId
+import me.proton.core.drive.notification.presentation.component.NotificationPermission
 import me.proton.core.drive.link.domain.entity.FolderId
 import me.proton.core.drive.link.domain.entity.LinkId
 import me.proton.core.drive.link.selection.domain.entity.SelectionId
@@ -59,10 +60,19 @@ fun FilesScreen(
     navigateToParentFolderOptions: (folderId: FolderId) -> Unit,
     navigateToBlackFriday2026Promo: () -> Unit,
     navigateToUpsellPromo: () -> Unit,
+    navigateToSearch: () -> Unit,
+    navigateToNotificationPermissionRationale: () -> Unit,
     navigateBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = hiltViewModel<FilesViewModel>()
+    val searchAvailable by viewModel.searchAvailable.collectAsStateWithLifecycle()
+    if (searchAvailable && viewModel.isRootFolder) {
+        NotificationPermission(
+            shouldShowRationale = false,
+            navigateToNotificationPermissionRationale = navigateToNotificationPermissionRationale,
+        )
+    }
     val viewState by viewModel.viewState.collectAsStateWithLifecycle(
         initialValue = viewModel.initialViewState
     )
@@ -82,6 +92,7 @@ fun FilesScreen(
             navigateToParentFolderOptions,
             navigateToBlackFriday2026Promo,
             navigateToUpsellPromo,
+            navigateToSearch,
             navigateBack,
             lifecycle,
         )

@@ -84,6 +84,7 @@ fun HomeNavGraph(
     navigateToAlbum: (AlbumId) -> Unit,
     navigateToBlackFriday2026Promo: () -> Unit,
     navigateToUpsellPromo: () -> Unit,
+    navigateToSearch: () -> Unit,
     isTabTransitionsEnabled: () -> Boolean = { false },
     tabRoutes: () -> List<String> = { emptyList() },
 ) = DriveNavHost(
@@ -104,6 +105,7 @@ fun HomeNavGraph(
         navigateToParentFolderOptions,
         navigateToBlackFriday2026Promo,
         navigateToUpsellPromo,
+        navigateToSearch,
         isTabTransitionsEnabled = isTabTransitionsEnabled,
     )
     addPhotos(
@@ -209,6 +211,7 @@ fun NavGraphBuilder.addFiles(
     navigateToParentFolderOptions: (folderId: FolderId) -> Unit,
     navigateToBlackFriday2026Promo: () -> Unit,
     navigateToUpsellPromo: () -> Unit,
+    navigateToSearch: () -> Unit,
     isTabTransitionsEnabled: () -> Boolean = { false },
 ) = composable(
     route = Screen.Files.route,
@@ -261,6 +264,8 @@ fun NavGraphBuilder.addFiles(
             navigateToParentFolderOptions = navigateToParentFolderOptions,
             navigateToBlackFriday2026Promo = navigateToBlackFriday2026Promo,
             navigateToUpsellPromo = navigateToUpsellPromo,
+            navigateToSearch = navigateToSearch,
+            navigateToNotificationPermissionRationale = {},
         )
     } ?: let {
         val userId = UserId(requireNotNull(arguments.getString(Screen.Files.USER_ID)))
@@ -504,6 +509,8 @@ fun NavGraphBuilder.addComputers(
                     navigateToParentFolderOptions = navigateToParentFolderOptions,
                     navigateToBlackFriday2026Promo = navigateToBlackFriday2026Promo,
                     navigateToUpsellPromo = navigateToUpsellPromo,
+                    navigateToSearch = {},
+                    navigateToNotificationPermissionRationale = {},
                     navigateBack = { navController.popBackStack() },
                 )
             }
@@ -621,6 +628,8 @@ fun NavGraphBuilder.addSharedTabs(
                 navigateToParentFolderOptions = navigateToParentFolderOptions,
                 navigateToBlackFriday2026Promo = navigateToBlackFriday2026Promo,
                 navigateToUpsellPromo = navigateToUpsellPromo,
+                navigateToSearch = {},
+                navigateToNotificationPermissionRationale = {},
                 navigateBack = { navController.popBackStack() },
             )
         } else {
