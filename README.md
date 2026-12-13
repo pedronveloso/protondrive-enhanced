@@ -2,6 +2,32 @@
 
 Copyright (c) 2023 Proton AG
 
+## About this fork
+
+This is an unofficial fork of [Proton Drive for Android](https://github.com/ProtonDriveApps/android-drive). It is not affiliated with or endorsed by Proton AG. It adds one feature: **search by file name** in "My files".
+
+### What it does
+
+- A search icon at the top of "My files" opens a search screen. Matching ignores case and accents, and every word you type must appear in the name.
+- Results are grouped by containing folder. Each group shows the folder name and its path; tap a file to open it, or a group header to open the folder.
+- Searching works offline once the index is built.
+
+### How it works
+
+- After sign-in the app lists your folders in the background and keeps an index of file names on the device. It starts on any network when the battery is not low, or only on unmetered networks if you turn on "Prepare search on Wi-Fi only" in Settings. Progress is shown in an ongoing notification, and a banner on the search screen says when results may still be incomplete.
+- File names in the index are encrypted with AES-256-GCM using a per-account key that is protected by the Android Keystore. Names and queries are never logged. Listing folders is done through the normal Drive API, so the index only holds what the app already has access to.
+- Turning "Search in My files" off in Settings, or signing out, deletes the index and the folder data it downloaded.
+- The index takes storage: roughly 4 KB per file or folder, so a very large account can grow the database by hundreds of MB. See [drive/search/README.md](drive/search/README.md).
+- Only "My files" is searched. Shared items, Computers and Photos are not, and neither are file contents.
+
+### Builds
+
+**No pre-built builds are offered.** For maximum security, build it yourself from source (see [Setup](#setup)) after reviewing the code. The feature is behind the `DriveAndroidFileNameSearch` feature flag, which does not exist on Proton's servers. To switch it on in a local build, add this line to the git-ignored `private.properties` file at the repository root:
+
+```
+FORCE_ENABLED_FEATURE_FLAGS=DriveAndroidFileNameSearch
+```
+
 ## License
 
 The code and data files in this distribution are licensed under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See <https://www.gnu.org/licenses/> for a copy of this license.
