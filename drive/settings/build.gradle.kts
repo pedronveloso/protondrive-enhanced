@@ -30,6 +30,7 @@ driveModule(
     showkase = true,
 ) {
     implementation(project(":drive:base:presentation"))
+    api(project(":drive:search:domain"))
     implementation(libs.core.accountManager)
     implementation(libs.core.deviceMigration)
     implementation(libs.core.userSettings)

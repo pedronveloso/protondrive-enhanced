@@ -22,6 +22,7 @@ import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.documentsprovider.domain.usecase.CancelAllExport
 import me.proton.core.drive.drivelink.download.domain.usecase.CancelAllDownload
 import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
+import me.proton.core.drive.search.domain.usecase.SmartSearchModel
 import me.proton.core.drive.upload.domain.usecase.CancelAllUpload
 import javax.inject.Inject
 
@@ -30,6 +31,7 @@ class CancelAllBackgroundWork @Inject constructor(
     private val cancelAllUpload: CancelAllUpload,
     private val cancelAllExport: CancelAllExport,
     private val searchIndexingManager: SearchIndexingManager,
+    private val smartSearchModel: SmartSearchModel,
 ) {
 
     suspend operator fun invoke(userId: UserId) {
@@ -37,5 +39,6 @@ class CancelAllBackgroundWork @Inject constructor(
         cancelAllUpload(userId)
         cancelAllExport(userId)
         searchIndexingManager.stop(userId)
+        smartSearchModel.release(userId)
     }
 }

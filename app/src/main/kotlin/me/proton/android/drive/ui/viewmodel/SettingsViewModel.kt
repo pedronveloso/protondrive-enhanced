@@ -74,7 +74,10 @@ import kotlinx.coroutines.flow.map
 import me.proton.core.drive.feature.flag.domain.entity.FeatureFlagId.Companion.driveAndroidFileNameSearch
 import me.proton.core.drive.feature.flag.domain.extension.on
 import me.proton.core.drive.search.domain.usecase.SearchSettings
+import me.proton.core.drive.search.domain.usecase.SetSmartSearch
+import me.proton.core.drive.search.domain.usecase.SmartSearchModel
 import me.proton.core.drive.settings.presentation.state.SearchSettingsViewState
+import me.proton.core.drive.settings.presentation.state.SmartSearchSettingsViewState
 import me.proton.core.drive.base.domain.extension.combine as baseCombine
 import me.proton.core.drive.i18n.R as I18N
 import me.proton.core.presentation.R as CorePresentation
@@ -99,6 +102,8 @@ class SettingsViewModel @Inject constructor(
     getFeatureFlagFlow: GetFeatureFlagFlow,
     isPhotosEnabled: IsPhotosEnabled,
     private val searchSettings: SearchSettings,
+    private val smartSearchModel: SmartSearchModel,
+    private val setSmartSearch: SetSmartSearch,
 ) : ViewModel(), UserViewModel by UserViewModel(savedStateHandle) {
 
     private val _errorMessage = MutableSharedFlow<String>()
@@ -202,12 +207,27 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
+    private val smartSearchViewState: Flow<SmartSearchSettingsViewState?> = combine(
+        searchSettings.smartSearchEnabled(userId),
+        smartSearchModel.state,
+    ) { enabled, state ->
+        smartSearchModel.supportedBackends.firstOrNull()?.let { supported ->
+            SmartSearchSettingsViewState(
+                enabled = enabled,
+                state = state,
+                supported = supported,
+                downloadSizeBytes = smartSearchModel.downloadSizeBytes,
+            )
+        }
+    }
+
     private val searchViewState: Flow<SearchSettingsViewState?> = combine(
         getFeatureFlagFlow(driveAndroidFileNameSearch(userId)).map { flag -> flag.on },
         searchSettings.enabled(userId),
         searchSettings.wifiOnly(userId),
-    ) { offered, enabled, wifiOnly ->
-        SearchSettingsViewState(enabled = enabled, wifiOnly = wifiOnly).takeIf { offered }
+        smartSearchViewState,
+    ) { offered, enabled, wifiOnly, smart ->
+        SearchSettingsViewState(enabled = enabled, wifiOnly = wifiOnly, smart = smart).takeIf { offered }
     }
 
     val viewState: Flow<SettingsViewState> = baseCombine(
@@ -313,10 +333,20 @@ class SettingsViewModel @Inject constructor(
             navigateToLog()
         },
         onSearchEnabled = { enabled ->
-            viewModelScope.launch { searchSettings.setEnabled(userId, enabled) }
+            viewModelScope.launch {
+                searchSettings.setEnabled(userId, enabled)
+                // Smart search is part of search: turning search on again does not bring its model back
+                if (!enabled) setSmartSearch(userId, false)
+            }
         },
         onSearchWifiOnly = { wifiOnly ->
             viewModelScope.launch { searchSettings.setWifiOnly(userId, wifiOnly) }
+        },
+        onSmartSearchEnabled = { enabled ->
+            viewModelScope.launch { setSmartSearch(userId, enabled) }
+        },
+        onSmartSearchRetry = {
+            viewModelScope.launch { smartSearchModel.install(userId) }
         },
     )
 

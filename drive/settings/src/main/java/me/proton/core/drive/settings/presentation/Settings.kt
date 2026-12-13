@@ -50,6 +50,7 @@ import me.proton.core.drive.base.presentation.component.ProtonSettingsToggleItem
 import me.proton.core.drive.settings.presentation.component.CrashReportSettingToggleItem
 import me.proton.core.drive.settings.presentation.component.DebugSettings
 import me.proton.core.drive.settings.presentation.component.ExternalSettingsEntry
+import me.proton.core.drive.settings.presentation.component.SmartSearchSettings
 import me.proton.core.drive.settings.presentation.component.TelemetrySettingToggleItem
 import me.proton.core.drive.settings.presentation.component.ThemeChooserDialog
 import me.proton.core.drive.settings.presentation.event.SettingsViewEvent
@@ -177,6 +178,14 @@ fun Settings(
                         value = search.wifiOnly,
                         onToggle = viewEvent.onSearchWifiOnly,
                     )
+                    search.smart?.let { smart ->
+                        SmartSearchSettings(
+                            viewState = smart,
+                            wifiOnly = search.wifiOnly,
+                            onEnabled = viewEvent.onSmartSearchEnabled,
+                            onRetry = viewEvent.onSmartSearchRetry,
+                        )
+                    }
                 }
             }
 

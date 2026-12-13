@@ -45,6 +45,32 @@
     <string name="settings_search_enabled_hint">Keeps an encrypted list of your file names on this device so that search is fast. Turning it off deletes the list.</string>
     <string name="settings_search_wifi_only_title">Prepare search on Wi-Fi only</string>
     <string name="settings_search_wifi_only_hint">Build the list of file names only on unmetered networks.</string>
+    <string name="settings_smart_search_title">Smart search</string>
+    <string name="settings_smart_search_hint">Also find files by meaning, with a model that runs on this phone. Your file names and searches stay on the device.</string>
+    <string name="settings_smart_search_supports">This phone supports</string>
+    <string name="settings_smart_search_running_on">Running on</string>
+    <string name="settings_smart_search_not_installed">The model is not downloaded. Tap to download it.</string>
+    <string name="settings_smart_search_waiting">Waiting for a network to download the model.</string>
+    <string name="settings_smart_search_waiting_wifi">Waiting for Wi-Fi to download the model.</string>
+    <!--
+        Variable %1$s is the size already downloaded and %2$s the total size, both formatted
+        example
+            "Downloading the model: 45 MB of 188 MB"
+    -->
+    <string name="settings_smart_search_downloading">Downloading the model: %1$s of %2$s</string>
+    <string name="settings_smart_search_checking">Checking the model on this phone…</string>
+    <string name="settings_smart_search_failed_download">The model could not be downloaded. Tap to try again.</string>
+    <string name="settings_smart_search_failed_storage">Not enough free space for the model. Free some space, then tap to try again.</string>
+    <string name="settings_smart_search_failed_unsupported">The model does not run on this phone. Tap to try again.</string>
+    <string name="settings_smart_search_dialog_title">Turn on smart search?</string>
+    <!--
+        Variable %1$s is the formatted size of the download
+        example
+            "This downloads a 188 MB model (EmbeddingGemma-2) from huggingface.co…"
+    -->
+    <string name="settings_smart_search_dialog_message">This downloads a %1$s model (EmbeddingGemma-2) from huggingface.co. It runs on this phone: your file names and searches are not sent anywhere.</string>
+    <string name="settings_smart_search_dialog_mobile_data">The download may use mobile data.</string>
+    <string name="settings_smart_search_dialog_confirm">Download</string>
     <string name="settings_photos_backup">@string/photos_backup_title</string>
     <string name="settings_photos_backup_folders_title">Upload from</string>
     <!--
