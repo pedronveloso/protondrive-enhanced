@@ -22,11 +22,13 @@ import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.link.domain.entity.LinkId
 import me.proton.core.drive.search.data.db.SearchDatabase
 import me.proton.core.drive.search.data.db.entity.SearchDownloadedLinkEntity
+import me.proton.core.drive.search.data.engine.SearchNameCache
 import me.proton.core.drive.search.domain.repository.SearchDataRepository
 import javax.inject.Inject
 
 class SearchDataRepositoryImpl @Inject constructor(
     private val db: SearchDatabase,
+    private val nameCache: SearchNameCache,
 ) : SearchDataRepository {
 
     override suspend fun saveAndTrack(userId: UserId, linkIds: List<LinkId>, save: suspend () -> Unit) =
@@ -56,7 +58,12 @@ class SearchDataRepositoryImpl @Inject constructor(
         db.searchDownloadedLinkDao.hasAny(userId) || db.searchIndexEntryDao.hasAny(userId) ||
             db.searchCrawlFolderDao.hasAny(userId) || db.searchKeyDao.hasAny(userId)
 
-    override suspend fun removeSearchData(userId: UserId) = db.inTransaction {
+    override suspend fun removeSearchData(userId: UserId) {
+        nameCache.clear(userId)
+        removeRows(userId)
+    }
+
+    private suspend fun removeRows(userId: UserId) = db.inTransaction {
         db.searchDownloadedLinkDao.getRemovableLinks(userId)
             .groupBy { link -> link.shareId }
             .forEach { (shareId, links) ->

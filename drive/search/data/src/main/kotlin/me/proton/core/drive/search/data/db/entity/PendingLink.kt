@@ -39,7 +39,7 @@ class PendingLink(
     val attempts: Int,
 )
 
-/** What the in-memory index needs from a link, with its indexed name when there is one. */
+/** What the in-memory index needs from a link: everything but the name, which is read only when it changed. */
 class IndexedLink(
     @ColumnInfo(name = LINK_ID)
     val linkId: String,
@@ -51,6 +51,19 @@ class IndexedLink(
     val lastModified: Long,
     @ColumnInfo(name = "trashed_time")
     val trashedTime: Long?,
+    /** Identifies the indexed name, null when the link has none (not indexed yet, or indexing failed). */
+    @ColumnInfo(name = "fingerprint")
+    val fingerprint: String?,
+    @ColumnInfo(name = "has_name")
+    val hasName: Boolean,
+)
+
+/** An indexed name, still encrypted, with the fingerprint it was stored under. */
+class IndexedName(
+    @ColumnInfo(name = LINK_ID)
+    val linkId: String,
+    @ColumnInfo(name = "fingerprint")
+    val fingerprint: String,
     @ColumnInfo(name = "name_blob")
-    val nameBlob: ByteArray?,
+    val nameBlob: ByteArray,
 )

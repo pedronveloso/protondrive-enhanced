@@ -48,7 +48,8 @@ class SearchSessionFactoryTest {
     private val keyProvider by lazy { SearchKeyProvider(db, FakeSearchKeyWrapper()) }
     private val cipher = SearchNameCipher()
     private val indexer by lazy { SearchIndexer(db, keyProvider, cipher, FakeSearchNameDecryptor()) }
-    private val factory by lazy { SearchSessionFactory(db, keyProvider, cipher) }
+    private val nameCache = SearchNameCache()
+    private val factory by lazy { SearchSessionFactory(db, keyProvider, cipher, nameCache) }
 
     @Before
     fun setUp() = runTest {
@@ -155,5 +156,64 @@ class SearchSessionFactoryTest {
         val results = factory.also { indexer.indexPending(userId, shareId) }.create(userId, shareId).search("rep")
 
         assertEquals(SearchMatch.PREFIX, results.first().results.first().match)
+    }
+
+    @Test
+    fun aRefreshDecryptsOnlyWhatChanged() = runTest {
+        link("a", "Alpha.pdf")
+        link("b", "Beta.pdf")
+        indexer.indexPending(userId, shareId)
+        factory.create(userId, shareId)
+        val before = nameCache.get(userId, shareId)
+
+        link("c", "Gamma.pdf")
+        indexer.indexPending(userId, shareId)
+        val session = factory.create(userId, shareId)
+        val after = nameCache.get(userId, shareId)
+
+        // Same objects: they were not decrypted again
+        assertTrue(before.getValue("a") === after.getValue("a"))
+        assertTrue(before.getValue("b") === after.getValue("b"))
+        assertEquals(setOf("a", "b", "c"), after.keys)
+        assertEquals(listOf(listOf("c")), session.search("gamma").map { group -> group.results.map { it.linkId.id } })
+    }
+
+    @Test
+    fun aRenamedLinkIsDecryptedAgain() = runTest {
+        link("a", "Alpha.pdf")
+        indexer.indexPending(userId, shareId)
+        factory.create(userId, shareId)
+
+        link("a", "Omega.pdf")
+        indexer.indexPending(userId, shareId)
+        val session = factory.create(userId, shareId)
+
+        assertEquals(emptyList<List<String>>(), session.search("alpha").map { group -> group.results.map { it.linkId.id } })
+        assertEquals(listOf(listOf("a")), session.search("omega").map { group -> group.results.map { it.linkId.id } })
+    }
+
+    @Test
+    fun aDeletedLinkLeavesTheCache() = runTest {
+        link("a", "Alpha.pdf")
+        link("b", "Beta.pdf")
+        indexer.indexPending(userId, shareId)
+        factory.create(userId, shareId)
+
+        db.driveLinkDao.delete(userId, shareId, listOf("b"))
+        factory.create(userId, shareId)
+
+        assertEquals(setOf("a"), nameCache.get(userId, shareId).keys)
+    }
+
+    @Test
+    fun theCacheIsEmptiedWhenTheKeyIsGone() = runTest {
+        link("a", "Alpha.pdf")
+        indexer.indexPending(userId, shareId)
+        factory.create(userId, shareId)
+
+        db.searchKeyDao.deleteAll(userId)
+
+        assertEquals(emptyList<Any>(), factory.create(userId, shareId).search("alpha"))
+        assertEquals(emptySet<String>(), nameCache.get(userId, shareId).keys)
     }
 }

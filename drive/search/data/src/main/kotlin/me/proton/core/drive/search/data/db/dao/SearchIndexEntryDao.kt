@@ -23,6 +23,7 @@ import androidx.room.Query
 import me.proton.core.data.room.db.BaseDao
 import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.search.data.db.entity.IndexedLink
+import me.proton.core.drive.search.data.db.entity.IndexedName
 import me.proton.core.drive.search.data.db.entity.PendingLink
 import me.proton.core.drive.search.data.db.entity.SearchIndexEntryEntity
 
@@ -86,13 +87,20 @@ abstract class SearchIndexEntryDao : BaseDao<SearchIndexEntryEntity>() {
 
     @Query("""
         SELECT l.id AS link_id, l.parent_id AS parent_id, l.type AS type, l.last_modified AS last_modified,
-            l.trashed_time AS trashed_time, e.name_blob AS name_blob
+            l.trashed_time AS trashed_time, e.fingerprint AS fingerprint, e.name_blob IS NOT NULL AS has_name
         FROM LinkEntity l
         LEFT JOIN SearchIndexEntryEntity e
             ON e.user_id = l.user_id AND e.share_id = l.share_id AND e.link_id = l.id
         WHERE l.user_id = :userId AND l.share_id = :shareId
     """)
     abstract suspend fun getIndexedLinks(userId: UserId, shareId: String): List<IndexedLink>
+
+    /** The encrypted names of some links. Pass at most a few hundred ids at a time. */
+    @Query("""
+        SELECT link_id, fingerprint, name_blob FROM SearchIndexEntryEntity
+        WHERE user_id = :userId AND share_id = :shareId AND link_id IN (:linkIds) AND name_blob IS NOT NULL
+    """)
+    abstract suspend fun getNames(userId: UserId, shareId: String, linkIds: List<String>): List<IndexedName>
 
     @Query("SELECT COUNT(*) FROM SearchIndexEntryEntity WHERE user_id = :userId AND name_blob IS NOT NULL")
     abstract fun getIndexedCount(userId: UserId): kotlinx.coroutines.flow.Flow<Long>

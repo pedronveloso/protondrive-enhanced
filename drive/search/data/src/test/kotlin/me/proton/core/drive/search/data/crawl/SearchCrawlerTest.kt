@@ -39,6 +39,7 @@ import me.proton.core.drive.link.domain.entity.Link
 import me.proton.core.drive.link.domain.handler.LinkNotFoundHandler
 import me.proton.core.drive.search.data.crawl.SearchCrawler.Outcome
 import me.proton.core.drive.search.data.repository.SearchDataRepositoryImpl
+import me.proton.core.drive.search.data.engine.SearchNameCache
 import me.proton.core.network.domain.ApiException
 import me.proton.core.network.domain.ApiResult
 import org.junit.Assert.assertEquals
@@ -101,7 +102,7 @@ class SearchCrawlerTest {
     }
     private val configurationProvider = mockk<ConfigurationProvider> { every { uiPageSize } returns 2 }
     private val crawler by lazy {
-        SearchCrawler(db, folderRepository, SearchDataRepositoryImpl(db), linkNotFoundHandler, configurationProvider)
+        SearchCrawler(db, folderRepository, SearchDataRepositoryImpl(db, SearchNameCache()), linkNotFoundHandler, configurationProvider)
     }
 
     @Before

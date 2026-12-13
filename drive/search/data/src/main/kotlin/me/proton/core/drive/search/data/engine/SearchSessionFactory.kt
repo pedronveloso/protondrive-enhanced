@@ -33,31 +33,65 @@ import me.proton.core.drive.search.domain.entity.SearchResultGroup
 import me.proton.core.drive.search.domain.entity.SearchSession
 import me.proton.core.drive.search.domain.entity.SearchText
 import me.proton.core.drive.share.domain.entity.ShareId
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
-/** Decrypts the index of a share into memory, leaving out anything in the trash or below a trashed folder. */
+/**
+ * Decrypts the index of a share into memory, leaving out anything in the trash or below a trashed folder.
+ * Names decrypted before are taken from [SearchNameCache] while their fingerprint is unchanged, so a refresh
+ * only decrypts what is new or renamed. The links themselves are always read from the database.
+ */
 class SearchSessionFactory @Inject constructor(
     private val db: SearchDatabase,
     private val keyProvider: SearchKeyProvider,
     private val cipher: SearchNameCipher,
+    private val nameCache: SearchNameCache,
 ) {
-    suspend fun create(userId: UserId, shareId: String): SearchSession {
-        val key = keyProvider.get(userId) ?: return EmptySession
+    private val lock = Mutex()
+
+    suspend fun create(userId: UserId, shareId: String): SearchSession = lock.withLock {
+        val key = keyProvider.get(userId) ?: run {
+            nameCache.clear(userId)
+            return EmptySession
+        }
         val links = db.searchIndexEntryDao.getIndexedLinks(userId, shareId)
         val byId = links.associateBy { link -> link.linkId }
         val trashed = HashMap<String, Boolean>()
         fun isTrashed(link: IndexedLink): Boolean = trashed.getOrPut(link.linkId) {
             link.trashedTime != null || link.parentId?.let(byId::get)?.let(::isTrashed) == true
         }
-        val entries = links.mapNotNull { link ->
-            val blob = link.nameBlob
-            if (blob == null || link.parentId == null || isTrashed(link)) return@mapNotNull null
-            val name = runCatching {
-                cipher.decrypt(key, SearchNameCipher.associatedData(userId.id, shareId, link.linkId), blob)
-            }.getOrNull() ?: return@mapNotNull null
-            Entry(link, SearchText.normalize(name), name.takeIf { link.type == FOLDER_TYPE })
+        val visible = links.filter { link -> link.hasName && link.parentId != null && !isTrashed(link) }
+
+        val cached = nameCache.get(userId, shareId)
+        val known = HashMap<String, SearchNameCache.Name>(visible.size)
+        val missing = ArrayList<IndexedLink>()
+        visible.forEach { link ->
+            val name = cached[link.linkId]?.takeIf { it.fingerprint == link.fingerprint }
+            if (name != null) known[link.linkId] = name else missing += link
         }
-        return InMemorySearchSession(ShareId(userId, shareId), entries)
+        val types = byId.mapValues { (_, link) -> link.type }
+        missing.map { link -> link.linkId }.chunked(NAMES_PER_QUERY).forEach { ids ->
+            db.searchIndexEntryDao.getNames(userId, shareId, ids).forEach { indexed ->
+                val name = runCatching {
+                    cipher.decrypt(
+                        key,
+                        SearchNameCipher.associatedData(userId.id, shareId, indexed.linkId),
+                        indexed.nameBlob,
+                    )
+                }.getOrNull() ?: return@forEach
+                known[indexed.linkId] = SearchNameCache.Name(
+                    fingerprint = indexed.fingerprint,
+                    normalized = SearchText.normalize(name),
+                    folderName = name.takeIf { types[indexed.linkId] == FOLDER_TYPE },
+                )
+            }
+        }
+        nameCache.put(userId, shareId, known)
+        val entries = visible.mapNotNull { link ->
+            known[link.linkId]?.let { name -> Entry(link, name.normalized, name.folderName) }
+        }
+        InMemorySearchSession(ShareId(userId, shareId), entries)
     }
 
     /** [folderName] is kept for folders only: it is what the path of a result is made of. */
@@ -111,5 +145,7 @@ class SearchSessionFactory @Inject constructor(
     private companion object {
         const val FOLDER_TYPE = 1L
         const val MAX_DEPTH = 64
+        /** Stays below the SQLite limit of host parameters per statement. */
+        const val NAMES_PER_QUERY = 500
     }
 }

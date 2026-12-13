@@ -21,6 +21,7 @@ package me.proton.core.drive.search.data.repository
 import androidx.sqlite.db.SimpleSQLiteQuery
 import kotlinx.coroutines.test.runTest
 import me.proton.core.drive.db.test.DriveDatabaseRule
+import me.proton.core.drive.search.data.engine.SearchNameCache
 import me.proton.core.drive.db.test.NullableLinkEntity
 import me.proton.core.drive.db.test.file
 import me.proton.core.drive.db.test.folder
@@ -47,7 +48,8 @@ class SearchDataRepositoryImplTest {
     val database = DriveDatabaseRule()
 
     private val db get() = database.db
-    private val repository by lazy { SearchDataRepositoryImpl(db) }
+    private val nameCache = SearchNameCache()
+    private val repository by lazy { SearchDataRepositoryImpl(db, nameCache) }
     private val shareId = mainShareId.id
 
     @Before
@@ -299,4 +301,13 @@ class SearchDataRepositoryImplTest {
                 while (cursor.moveToNext()) add(cursor.getString(column))
             }
         }
+
+    @Test
+    fun removingSearchDataForgetsTheDecryptedNames() = runTest {
+        nameCache.put(userId, shareId, mapOf("a" to SearchNameCache.Name("fp", "alpha", null)))
+
+        repository.removeSearchData(userId)
+
+        assertEquals(emptySet<String>(), nameCache.get(userId, shareId).keys)
+    }
 }
