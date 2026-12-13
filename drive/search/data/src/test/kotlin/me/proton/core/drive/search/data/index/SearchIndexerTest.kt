@@ -142,13 +142,15 @@ class SearchIndexerTest {
         indexer.indexPending(userId, shareId)
         val oldBlob = entries().getValue("a").nameBlob
 
-        wrapper.broken = true // the stored key can no longer be unwrapped
-        indexer.indexPending(userId, shareId)
+        // After a restart the stored key can no longer be unwrapped (key store reset, restored backup)
+        wrapper.broken = true
+        val restartedProvider = SearchKeyProvider(db, wrapper)
+        SearchIndexer(db, restartedProvider, SearchNameCipher(), decryptor).indexPending(userId, shareId)
         wrapper.broken = false
 
         val blob = entries().getValue("a").nameBlob!!
         assertEquals(false, oldBlob.contentEquals(blob))
-        val newKey = keyProvider.get(userId)!!
+        val newKey = restartedProvider.get(userId)!!
         assertEquals("A", SearchNameCipher().decrypt(newKey, SearchNameCipher.associatedData(userId.id, shareId, "a"), blob))
     }
 }

@@ -31,7 +31,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.transform
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import me.proton.core.domain.entity.UserId
@@ -94,15 +98,21 @@ class SearchIndexingManagerImpl @Inject constructor(
         emit(getMainShare(userId).toResult().getOrNull()?.id?.id)
     }.flatMapLatest { shareId ->
         shareId?.let {
-            db.searchCrawlFolderDao.observeStatus(userId, shareId).map { counts ->
-                SearchIndexStatus(counts.filesIndexed, counts.foldersListed, counts.foldersPending)
-            }
+            db.searchCrawlFolderDao.observeStatus(userId, shareId)
+                .map { counts -> SearchIndexStatus(counts.filesIndexed, counts.foldersListed, counts.foldersPending) }
+                // The counts change with every crawled page: pass the first at once, then at most one a second
+                .conflate()
+                .transform { status ->
+                    emit(status)
+                    delay(STATUS_INTERVAL)
+                }
         } ?: emptyFlow()
     }
 
     companion object {
         const val TAG = "search_indexing"
         private const val BACKOFF_MINUTES = 1L
+        private val STATUS_INTERVAL = 1.seconds
 
         fun uniqueName(userId: UserId) = "search_indexing_${userId.id}"
     }
