@@ -33,8 +33,10 @@ import me.proton.core.drive.search.domain.entity.SearchResultGroup
 import me.proton.core.drive.search.domain.entity.SearchSession
 import me.proton.core.drive.search.domain.entity.SearchText
 import me.proton.core.drive.share.domain.entity.ShareId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -50,7 +52,12 @@ class SearchSessionFactory @Inject constructor(
 ) {
     private val lock = Mutex()
 
-    suspend fun create(userId: UserId, shareId: String): SearchSession = lock.withLock {
+    /** Decrypting every name is heavy: it runs on a background dispatcher, whatever the caller. */
+    suspend fun create(userId: UserId, shareId: String): SearchSession = withContext(Dispatchers.Default) {
+        lock.withLock { build(userId, shareId) }
+    }
+
+    private suspend fun build(userId: UserId, shareId: String): SearchSession {
         val key = keyProvider.get(userId) ?: run {
             nameCache.clear(userId)
             return EmptySession
@@ -91,7 +98,7 @@ class SearchSessionFactory @Inject constructor(
         val entries = visible.mapNotNull { link ->
             known[link.linkId]?.let { name -> Entry(link, name.normalized, name.folderName) }
         }
-        InMemorySearchSession(ShareId(userId, shareId), entries)
+        return InMemorySearchSession(ShareId(userId, shareId), entries)
     }
 
     /** [folderName] is kept for folders only: it is what the path of a result is made of. */

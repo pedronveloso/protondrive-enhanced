@@ -26,8 +26,10 @@ import me.proton.core.drive.search.data.db.SearchDatabase
 import me.proton.core.drive.search.data.db.dao.SearchIndexEntryDao
 import me.proton.core.drive.search.data.db.entity.PendingLink
 import me.proton.core.drive.search.data.db.entity.SearchIndexEntryEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -58,7 +60,8 @@ class SearchIndexer @Inject constructor(
         userId: UserId,
         shareId: String,
         pending: suspend (limit: Int) -> List<PendingLink>,
-    ): Int = lock.withLock {
+    // Encrypting and decrypting names is heavy: it runs on a background dispatcher, whatever the caller
+    ): Int = withContext(Dispatchers.Default) { lock.withLock {
         val key = keyProvider.get(userId) ?: run {
             // Entries written with a key that is gone cannot be read any more: start again
             db.searchIndexEntryDao.deleteAll(userId)
@@ -79,7 +82,7 @@ class SearchIndexer @Inject constructor(
         }
         @Suppress("UNREACHABLE_CODE")
         written
-    }
+    } }
 
     private fun entry(
         userId: UserId,
