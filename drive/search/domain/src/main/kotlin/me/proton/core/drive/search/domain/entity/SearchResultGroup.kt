@@ -30,6 +30,8 @@ data class SearchResult(
     val modified: Long,
     /** Changes when the link is renamed, moved or modified: what was read for another version is out of date. */
     val version: String = "",
+    /** What results are ranked by, higher first: see [SearchScore]. */
+    val score: Float = SearchScore.of(match),
 )
 
 data class SearchResultGroup(
@@ -41,7 +43,7 @@ data class SearchResultGroup(
 
 object SearchResultGrouper {
 
-    private val ranking = compareBy<SearchResult>({ it.match.ordinal }, { -it.modified })
+    private val ranking = compareBy<SearchResult>({ -it.score }, { -it.modified })
 
     /**
      * Keeps the best [limit] results and groups them by containing folder. Rows inside a group, and the
@@ -52,7 +54,7 @@ object SearchResultGrouper {
             .take(limit)
             .groupBy { result -> result.parentId }
             .map { (folderId, rows) -> SearchResultGroup(folderId, rows) }
-            .sortedWith(compareBy({ it.results.first().match.ordinal }, { -it.results.first().modified }))
+            .sortedWith(compareBy({ -it.results.first().score }, { -it.results.first().modified }))
 
     const val DEFAULT_LIMIT = 100
 }

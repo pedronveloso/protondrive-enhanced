@@ -24,11 +24,16 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
@@ -39,6 +44,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import me.proton.android.drive.ui.navigation.Screen
 import me.proton.android.drive.ui.viewstate.SearchGroup
 import me.proton.android.drive.ui.viewstate.SearchViewState
@@ -46,9 +52,11 @@ import me.proton.android.drive.usecase.LoadSearchResults
 import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.base.domain.util.coRunCatching
 import me.proton.core.drive.base.presentation.extension.require
+import me.proton.core.drive.link.domain.entity.FolderId
 import me.proton.core.drive.search.domain.entity.SearchSession
 import me.proton.core.drive.search.domain.usecase.FileNameSearch
 import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
+import me.proton.core.drive.search.domain.usecase.SmartSearchQuery
 import javax.inject.Inject
 
 /** Never logs or keeps the query anywhere but in memory and the saved state of this screen. */
@@ -59,6 +67,7 @@ class SearchViewModel @Inject constructor(
     private val fileNameSearch: FileNameSearch,
     searchIndexingManager: SearchIndexingManager,
     private val loadSearchResults: LoadSearchResults,
+    private val smartSearchQuery: SmartSearchQuery,
 ) : ViewModel() {
 
     private val savedState = savedStateHandle
@@ -90,11 +99,24 @@ class SearchViewModel @Inject constructor(
                 }
                 groupsFor = text
                 loadingResults.value = true
+                // Not a child of this block: a new letter must not wait for a model that is still loading
+                val vector = viewModelScope.async { coRunCatching { smartSearchQuery.vector(userId, text) }.getOrNull() }
                 try {
-                    val found = withContext(Dispatchers.Default) { session.search(text) }
+                    // Waited for a moment, so that rows do not move as soon as they are shown
+                    val quick = withTimeoutOrNull(VECTOR_WAIT_MS) { vector.await() }
+                    val path = { folderId: FolderId -> session.path(folderId.id) }
+                    val found = withContext(Dispatchers.Default) { session.search(text, quick) }
                     // Groups show up as they are read, the slowest ones last
-                    emitAll(loadSearchResults.stream(found, cache) { folderId -> session.path(folderId.id) })
+                    emitAll(loadSearchResults.stream(found, cache, path))
+                    if (quick == null) {
+                        vector.await()?.let { late ->
+                            val ranked = withContext(Dispatchers.Default) { session.search(text, late) }
+                            // All at once: the rows are already there
+                            emit(loadSearchResults(ranked, cache, path))
+                        }
+                    }
                 } finally {
+                    vector.cancel()
                     loadingResults.value = false
                 }
             }
@@ -106,13 +128,18 @@ class SearchViewModel @Inject constructor(
         groups,
         session,
         status,
-        combine(loadingResults, openFailed) { loading, failed -> loading to failed },
-    ) { text, groups, session, status, (loading, failed) ->
+        combine(
+            loadingResults,
+            openFailed,
+            smartSearchQuery.backend(userId).onStart { emit(null) },
+        ) { loading, failed, backend -> Triple(loading, failed, backend) },
+    ) { text, groups, session, status, (loading, failed, backend) ->
         SearchViewState(
             query = text,
             groups = groups,
             isLoading = (session == null && !failed) || (loading && groups.isEmpty()),
             itemsReadyWhileIndexing = status?.takeUnless { it.isComplete }?.itemsIndexed,
+            smartSearch = backend,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SearchViewState(query = query.value))
 
@@ -124,6 +151,16 @@ class SearchViewModel @Inject constructor(
             .debounce(REFRESH_DEBOUNCE_MS)
             .onEach { openIndex() }
             .launchIn(viewModelScope)
+        // So do names the model has read since. It reads many a second, so this is not after each one
+        smartSearchQuery.readyCount(userId)
+            .distinctUntilChanged()
+            .drop(1)
+            .conflate()
+            .onEach {
+                loadSession()
+                delay(REFRESH_DEBOUNCE_MS)
+            }
+            .launchIn(viewModelScope)
     }
 
     fun onQueryChange(text: String) {
@@ -134,6 +171,12 @@ class SearchViewModel @Inject constructor(
     private suspend fun openIndex() {
         // Bringing the index up to date can fail (offline): what is already there can still be searched
         coRunCatching { fileNameSearch.index(userId) }
+        // Loading a model takes a while: the names are searchable without waiting for it
+        viewModelScope.launch { coRunCatching { smartSearchQuery.prepare(userId) } }
+        loadSession()
+    }
+
+    private suspend fun loadSession() {
         coRunCatching { session.value = fileNameSearch.open(userId) }
             .onSuccess { openFailed.value = false }
             .onFailure { openFailed.value = true }
@@ -143,5 +186,6 @@ class SearchViewModel @Inject constructor(
         const val KEY_QUERY = "query"
         const val QUERY_DEBOUNCE_MS = 150L
         const val REFRESH_DEBOUNCE_MS = 2_000L
+        const val VECTOR_WAIT_MS = 300L
     }
 }

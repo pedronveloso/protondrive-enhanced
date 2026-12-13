@@ -20,21 +20,32 @@ package me.proton.core.drive.search.data.engine
 
 import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.base.domain.extension.toResult
+import me.proton.core.drive.search.data.embedding.EmbeddingEngineHolder
 import me.proton.core.drive.search.data.index.SearchIndexer
+import me.proton.core.drive.search.data.model.EmbeddingModelCatalog
 import me.proton.core.drive.search.domain.entity.SearchSession
 import me.proton.core.drive.search.domain.usecase.FileNameSearch
+import me.proton.core.drive.search.domain.usecase.SearchSettings
 import me.proton.core.drive.share.domain.usecase.GetMainShare
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 class FileNameSearchImpl @Inject constructor(
     private val getMainShare: GetMainShare,
     private val indexer: SearchIndexer,
     private val sessionFactory: SearchSessionFactory,
+    private val settings: SearchSettings,
+    private val engine: EmbeddingEngineHolder,
+    private val catalog: EmbeddingModelCatalog,
 ) : FileNameSearch {
 
     override suspend fun index(userId: UserId): Int =
         indexer.indexPending(userId, getMainShare(userId).toResult().getOrThrow().id.id)
 
-    override suspend fun open(userId: UserId): SearchSession =
-        sessionFactory.create(userId, getMainShare(userId).toResult().getOrThrow().id.id)
+    override suspend fun open(userId: UserId): SearchSession {
+        val space = engine.readyBackend()
+            ?.takeIf { settings.smartSearchEnabled(userId).first() }
+            ?.let(catalog::vectorSpace)
+        return sessionFactory.create(userId, getMainShare(userId).toResult().getOrThrow().id.id, space)
+    }
 }

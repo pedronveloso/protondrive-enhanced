@@ -23,6 +23,7 @@ import me.proton.core.drive.link.domain.entity.FileId
 import me.proton.core.drive.link.domain.entity.FolderId
 import me.proton.core.drive.share.domain.entity.ShareId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchResultGrouperTest {
@@ -87,4 +88,23 @@ class SearchResultGrouperTest {
 
         assertEquals(listOf(null), groups.map { it.folderId })
     }
+
+    @Test
+    fun `without a model the score keeps the order of the matches`() {
+        val matches = SearchMatch.entries.filterNot { it == SearchMatch.RELATED }
+
+        val scores = matches.map { match -> SearchScore.of(match) }
+
+        assertEquals(scores.sortedDescending(), scores)
+        assertEquals(scores.distinct(), scores)
+    }
+
+    @Test
+    fun `meaning alone never passes an exact or prefix match`() {
+        val best = SearchScore.of(SearchMatch.RELATED, meaning = 1f)
+
+        assertTrue(best < SearchScore.of(SearchMatch.PREFIX))
+        assertTrue(best > SearchScore.of(SearchMatch.SUBSTRING))
+    }
 }
+

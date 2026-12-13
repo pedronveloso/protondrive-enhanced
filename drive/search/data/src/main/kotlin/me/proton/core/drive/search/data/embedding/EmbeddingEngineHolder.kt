@@ -73,9 +73,13 @@ class EmbeddingEngineHolder(
 
     /** Loads [backend] afresh and tries it on a few names. A backend that fails is remembered. */
     suspend fun verify(backend: ComputeBackend): Boolean = mutex.withLock {
-        withContext(dispatcher) {
-            load(backend) { model -> model.answersSensibly() } != null
-        }.also { closeWhenIdle() }
+        try {
+            withContext(dispatcher) {
+                load(backend) { model -> model.answersSensibly() } != null
+            }
+        } finally {
+            closeWhenIdle()
+        }
     }
 
     /**
@@ -84,10 +88,15 @@ class EmbeddingEngineHolder(
      */
     suspend fun <T> use(block: (TextEmbedder, String) -> T): T? = mutex.withLock {
         val backend = readyBackend() ?: return null
-        withContext(dispatcher) {
-            val model = embedder?.takeIf { loaded == backend } ?: load(backend)
-            model?.let { block(model, catalog.vectorSpace(backend)) }
-        }.also { closeWhenIdle() }
+        // A caller that gives up must not leave the model loaded for ever
+        try {
+            withContext(dispatcher) {
+                val model = embedder?.takeIf { loaded == backend } ?: load(backend)
+                model?.let { block(model, catalog.vectorSpace(backend)) }
+            }
+        } finally {
+            closeWhenIdle()
+        }
     }
 
     suspend fun release() = mutex.withLock {

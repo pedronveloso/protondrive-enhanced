@@ -62,11 +62,21 @@ class EmbeddingModelCatalog @Inject constructor(private val device: DeviceProfil
      * from the generic one, which gives the same vectors on the GPU and the CPU.
      */
     fun vectorSpace(backend: ComputeBackend): String {
-        val hardware = if (backend == ComputeBackend.NPU) "npu-$npuChip" else "generic"
+        val hardware = if (backend == ComputeBackend.NPU) "npu-$npuChip" else GENERIC
         return "${REVISION.take(SHORT_REVISION)}-${EmbeddingText.FORMAT}-$hardware"
     }
 
+    /**
+     * From the similarity below which a name is unrelated to the one that is as close as it gets, measured
+     * on file names for each family of vectors.
+     */
+    fun similarityRange(space: String): ClosedFloatingPointRange<Float> =
+        if (space.endsWith(GENERIC)) GENERIC_SIMILARITY else NPU_SIMILARITY
+
     private companion object {
+        val GENERIC_SIMILARITY = 0.73f..0.84f
+        val NPU_SIMILARITY = 0.39f..0.62f
+        const val GENERIC = "generic"
         const val QUALCOMM = "QTI"
         const val ARM64 = "arm64-v8a"
         const val X86_64 = "x86_64"

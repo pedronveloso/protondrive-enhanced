@@ -20,8 +20,11 @@ package me.proton.core.drive.search.domain.entity
 
 /** Answers queries from a snapshot of the index taken when it was opened. */
 interface SearchSession {
-    /** Results grouped by containing folder, best first. Empty for a blank query. */
-    fun search(query: String): List<SearchResultGroup>
+    /**
+     * Results grouped by containing folder, best first. Empty for a blank query. With the [vector] of the
+     * query, names close to it in meaning are found too.
+     */
+    fun search(query: String, vector: SearchQueryVector? = null): List<SearchResultGroup>
 
     /** Where [folderId] is, as a short path of the folders above it (see [SearchFolderPath]); empty at the top. */
     fun path(folderId: String): String = ""

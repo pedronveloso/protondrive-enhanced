@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -66,6 +67,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.proton.android.drive.ui.viewmodel.SearchViewModel
 import me.proton.android.drive.ui.viewstate.SearchGroup
+import me.proton.core.compose.theme.captionWeak
 import me.proton.core.compose.theme.ProtonDimens
 import me.proton.core.compose.theme.ProtonTheme
 import me.proton.core.compose.theme.defaultNorm
@@ -107,6 +109,17 @@ fun SearchScreen(
             onBack = navigateBack,
             onSearch = { keyboard?.hide() },
         )
+        viewState.smartSearch?.let { backend ->
+            // NPU, GPU and CPU are written the same in every language
+            Text(
+                text = stringResource(I18N.string.search_smart_badge, backend.name),
+                style = ProtonTheme.typography.captionWeak,
+                modifier = Modifier
+                    .padding(horizontal = ProtonDimens.DefaultSpacing, vertical = ProtonDimens.ExtraSmallSpacing)
+                    .background(ProtonTheme.colors.backgroundSecondary, RoundedCornerShape(50))
+                    .padding(horizontal = ProtonDimens.SmallSpacing, vertical = ProtonDimens.ExtraSmallSpacing),
+            )
+        }
         viewState.itemsReadyWhileIndexing?.let { itemsReady ->
             Text(
                 text = pluralStringResource(

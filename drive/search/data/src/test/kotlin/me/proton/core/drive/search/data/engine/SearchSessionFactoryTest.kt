@@ -26,10 +26,15 @@ import me.proton.core.drive.db.test.myFiles
 import me.proton.core.drive.db.test.userId
 import me.proton.core.drive.search.data.crypto.SearchKeyProvider
 import me.proton.core.drive.search.data.crypto.SearchNameCipher
+import me.proton.core.drive.search.data.db.dao.SearchEmbeddingDao
+import me.proton.core.drive.search.data.db.entity.SearchEmbeddingEntity
+import me.proton.core.drive.search.data.embedding.SearchEmbeddingIndexer
+import me.proton.core.drive.search.data.embedding.SearchVector
 import me.proton.core.drive.search.data.index.FakeSearchKeyWrapper
 import me.proton.core.drive.search.data.index.FakeSearchNameDecryptor
 import me.proton.core.drive.search.data.index.SearchIndexer
 import me.proton.core.drive.search.domain.entity.SearchMatch
+import me.proton.core.drive.search.domain.entity.SearchQueryVector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -236,4 +241,90 @@ class SearchSessionFactoryTest {
         indexer.indexPending(userId, shareId)
         assertTrue(renamed != version())
     }
+
+    /** Puts a vector on a name: its similarity to the query vector of [query] is [similarity]. */
+    private suspend fun vector(id: String, similarity: Float) {
+        val associatedData = SearchNameCipher.associatedData(userId.id, shareId, id)
+        val name = db.searchIndexEntryDao.getAll(userId).single { it.linkId == id }
+        val values = floatArrayOf(similarity, kotlin.math.sqrt(1 - similarity * similarity))
+        db.searchEmbeddingDao.insertOrUpdate(
+            SearchEmbeddingEntity(
+                userId = userId,
+                shareId = shareId,
+                linkId = id,
+                fingerprint = SearchEmbeddingDao.fingerprint(SPACE, name.fingerprint),
+                vectorBlob = cipher.encrypt(
+                    keyProvider.getOrCreate(userId),
+                    SearchEmbeddingIndexer.vectorData(associatedData),
+                    SearchVector.quantize(values),
+                ),
+            )
+        )
+    }
+
+    private val queryVector = SearchQueryVector(floatArrayOf(1f, 0f), SPACE, floor = 0.4f, ceiling = 0.8f)
+
+    private suspend fun ranked(query: String, vector: SearchQueryVector? = queryVector) =
+        factory.create(userId, shareId, SPACE).search(query, vector)
+            .flatMap { group -> group.results }
+            .associate { result -> result.linkId.id to result.match }
+
+    @Test
+    fun aNameCloseInMeaningIsFound() = runTest {
+        link("close", "bill_march.pdf")
+        link("far", "holiday.jpg")
+        indexer.indexPending(userId, shareId)
+        vector("close", 0.7f)
+        vector("far", 0.3f)
+
+        assertEquals(mapOf("close" to SearchMatch.RELATED), ranked("invoice"))
+        assertEquals(emptyMap<String, SearchMatch>(), ranked("invoice", vector = null))
+    }
+
+    @Test
+    fun matchesByNameAndByMeaningAreRankedTogether() = runTest {
+        link("exact", "tax")
+        link("prefix", "taxi receipt.pdf")
+        link("inside", "syntax.txt")
+        link("related", "revenue_service.pdf")
+        indexer.indexPending(userId, shareId)
+        vector("exact", 0.4f)
+        vector("prefix", 0.4f)
+        vector("inside", 0.4f)
+        vector("related", 0.99f)
+
+        // Close in meaning passes a match inside a word, not one at the start of the name
+        assertEquals(listOf("exact", "prefix", "related", "inside"), ranked("tax").keys.toList())
+    }
+
+    @Test
+    fun onlyTheClosestNamesAreAddedByMeaning() = runTest {
+        repeat(40) { i -> link("link-$i", "file-$i.pdf") }
+        indexer.indexPending(userId, shareId)
+        repeat(40) { i -> vector("link-$i", 0.5f + i / 100f) }
+
+        val found = ranked("invoice").keys
+
+        assertEquals(30, found.size)
+        assertTrue("link-39" in found && "link-9" !in found)
+    }
+
+    @Test
+    fun aVectorFromOtherHardwareOrAnOlderNameIsNotUsed() = runTest {
+        link("a", "bill.pdf")
+        indexer.indexPending(userId, shareId)
+        vector("a", 0.9f)
+        val other = SearchQueryVector(floatArrayOf(1f, 0f), "other", floor = 0.4f, ceiling = 0.8f)
+        assertEquals(emptyMap<String, SearchMatch>(), ranked("invoice", other))
+
+        link("a", "photo.jpg")
+        indexer.indexPending(userId, shareId)
+
+        assertEquals(emptyMap<String, SearchMatch>(), ranked("invoice"))
+    }
+
+    private companion object {
+        const val SPACE = "space"
+    }
 }
+
