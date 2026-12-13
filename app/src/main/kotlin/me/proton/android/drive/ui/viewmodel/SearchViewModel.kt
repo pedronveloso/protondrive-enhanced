@@ -65,6 +65,7 @@ class SearchViewModel @Inject constructor(
     private val query = MutableStateFlow(savedStateHandle.get<String>(KEY_QUERY).orEmpty())
     private val session = MutableStateFlow<SearchSession?>(null)
     private val cache = LoadSearchResults.Cache()
+    private val loadingResults = MutableStateFlow(false)
     private val status = searchIndexingManager.status(userId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -76,17 +77,22 @@ class SearchViewModel @Inject constructor(
             if (session == null || text.isBlank()) {
                 emptyList()
             } else {
-                val found = withContext(Dispatchers.Default) { session.search(text) }
-                loadSearchResults(found, cache)
+                loadingResults.value = true
+                try {
+                    val found = withContext(Dispatchers.Default) { session.search(text) }
+                    loadSearchResults(found, cache)
+                } finally {
+                    loadingResults.value = false
+                }
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val viewState: StateFlow<SearchViewState> = combine(query, groups, session, status) { text, groups, session, status ->
+    val viewState: StateFlow<SearchViewState> = combine(query, groups, session, status, loadingResults) { text, groups, session, status, loading ->
         SearchViewState(
             query = text,
             groups = groups,
-            isLoading = session == null,
+            isLoading = session == null || (loading && groups.isEmpty()),
             filesReadyWhileIndexing = status?.takeUnless { it.isComplete }?.filesIndexed,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SearchViewState(query = query.value))
