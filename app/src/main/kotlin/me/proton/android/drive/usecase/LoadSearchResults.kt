@@ -24,6 +24,11 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
@@ -54,6 +59,21 @@ class LoadSearchResults @Inject constructor(
 
     suspend operator fun invoke(groups: List<SearchResultGroup>, cache: Cache): List<SearchGroup> = coroutineScope {
         groups.map { group -> async { load(group, cache) } }.awaitAll().filterNotNull()
+    }
+
+    /** Like [invoke], but emits the groups read so far (in rank order) each time one more is ready. */
+    fun stream(groups: List<SearchResultGroup>, cache: Cache): Flow<List<SearchGroup>> = channelFlow {
+        val loaded = arrayOfNulls<SearchGroup>(groups.size)
+        val lock = Mutex()
+        groups.forEachIndexed { index, group ->
+            launch {
+                val result = load(group, cache)
+                lock.withLock {
+                    loaded[index] = result
+                    send(loaded.filterNotNull())
+                }
+            }
+        }
     }
 
     private suspend fun load(group: SearchResultGroup, cache: Cache): SearchGroup? = coroutineScope {

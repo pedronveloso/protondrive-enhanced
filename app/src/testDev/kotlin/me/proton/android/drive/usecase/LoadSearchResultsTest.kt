@@ -25,6 +25,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.withTimeout
@@ -158,5 +159,16 @@ class LoadSearchResultsTest {
 
         val result = withTimeout(1_000) { load(listOf(group("y2024", "a")), cache) }
         assertEquals("2024", result.single().folder?.name)
+    }
+
+    @Test
+    fun streamEmitsMoreGroupsAsTheyAreRead() = runTest {
+        folder("y2023", "2023", "taxes")
+        file("c", "y2023")
+
+        val emitted = load.stream(listOf(group("y2024", "a"), group("y2023", "c")), LoadSearchResults.Cache()).toList()
+
+        assertEquals(listOf(1, 2), emitted.map { it.size })
+        assertEquals(listOf("2024", "2023"), emitted.last().map { it.folder?.name })
     }
 }

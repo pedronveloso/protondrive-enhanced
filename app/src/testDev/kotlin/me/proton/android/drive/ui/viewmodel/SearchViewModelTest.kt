@@ -20,7 +20,9 @@ package me.proton.android.drive.ui.viewmodel
 
 import androidx.lifecycle.SavedStateHandle
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -68,7 +70,7 @@ class SearchViewModelTest {
         coEvery { status(userId) } returns status
     }
     private val loadSearchResults = mockk<LoadSearchResults> {
-        coEvery { this@mockk(any(), any()) } returns listOf(found)
+        every { stream(any(), any()) } returns flowOf(listOf(found))
     }
 
     @Before

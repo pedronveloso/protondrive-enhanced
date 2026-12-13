@@ -33,7 +33,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -73,14 +74,15 @@ class SearchViewModel @Inject constructor(
         query.debounce(QUERY_DEBOUNCE_MS).distinctUntilChanged(),
         session,
     ) { text, session -> text to session }
-        .mapLatest { (text, session) ->
+        .transformLatest { (text, session) ->
             if (session == null || text.isBlank()) {
-                emptyList()
+                emit(emptyList())
             } else {
                 loadingResults.value = true
                 try {
                     val found = withContext(Dispatchers.Default) { session.search(text) }
-                    loadSearchResults(found, cache)
+                    // Groups show up as they are read, the slowest ones last
+                    emitAll(loadSearchResults.stream(found, cache))
                 } finally {
                     loadingResults.value = false
                 }
