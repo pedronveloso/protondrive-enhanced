@@ -171,4 +171,11 @@ class LoadSearchResultsTest {
         assertEquals(listOf(1, 2), emitted.map { it.size })
         assertEquals(listOf("2024", "2023"), emitted.last().map { it.folder?.name })
     }
+
+    @Test
+    fun streamClearsThePreviousResultsWhenNothingIsFound() = runTest {
+        val emitted = load.stream(emptyList(), LoadSearchResults.Cache()).toList()
+
+        assertEquals(listOf(emptyList<Any>()), emitted)
+    }
 }

@@ -18,6 +18,7 @@
 
 package me.proton.core.drive.search.data.crawl
 
+import android.database.sqlite.SQLiteConstraintException
 import kotlinx.coroutines.delay
 import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.base.domain.provider.ConfigurationProvider
@@ -117,7 +118,7 @@ class SearchCrawler @Inject constructor(
                 saveAction()
                 if (last) folderRepository.markFolderChildrenAsFetched(folderId)
             }
-            db.searchCrawlFolderDao.insertOrUpdate(
+            val recorded = record(
                 SearchCrawlFolderEntity(
                     userId = userId,
                     shareId = shareId,
@@ -129,6 +130,8 @@ class SearchCrawler @Inject constructor(
                     updatedAt = now(),
                 )
             )
+            // The folder was deleted while it was being listed
+            if (!recorded) return FolderResult.GONE
             onProgress()
             if (last) return FolderResult.LISTED
             page++
@@ -139,7 +142,7 @@ class SearchCrawler @Inject constructor(
 
     private suspend fun saveFailure(userId: UserId, shareId: String, candidate: CrawlCandidate, page: Int, now: Long) {
         val attempts = candidate.attempts + 1
-        db.searchCrawlFolderDao.insertOrUpdate(
+        record(
             SearchCrawlFolderEntity(
                 userId = userId,
                 shareId = shareId,
@@ -151,6 +154,14 @@ class SearchCrawler @Inject constructor(
                 updatedAt = now,
             )
         )
+    }
+
+    /** False when the folder no longer exists: its row cannot be written then. */
+    private suspend fun record(entity: SearchCrawlFolderEntity): Boolean = try {
+        db.searchCrawlFolderDao.insertOrUpdate(entity)
+        true
+    } catch (_: SQLiteConstraintException) {
+        false
     }
 
     companion object {

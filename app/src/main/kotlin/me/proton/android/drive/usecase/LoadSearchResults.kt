@@ -63,6 +63,8 @@ class LoadSearchResults @Inject constructor(
 
     /** Like [invoke], but emits the groups read so far (in rank order) each time one more is ready. */
     fun stream(groups: List<SearchResultGroup>, cache: Cache): Flow<List<SearchGroup>> = channelFlow {
+        // Nothing found: the previous results must go
+        if (groups.isEmpty()) send(emptyList())
         val loaded = arrayOfNulls<SearchGroup>(groups.size)
         val lock = Mutex()
         groups.forEachIndexed { index, group ->

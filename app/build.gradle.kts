@@ -188,7 +188,7 @@ android {
         buildConfigField(
             "String",
             "FORCED_ENABLED_FEATURE_FLAGS",
-            "\"${privateProperties.getProperty("FORCE_ENABLED_FEATURE_FLAGS", "")}\"",
+            "\"${privateProperties.getProperty("FORCE_ENABLED_FEATURE_FLAGS", "").filter { it.isLetterOrDigit() || it in ",_" }}\"",
         )
         buildConfigField("String", "APP_VERSION_HEADER", "\"android-drive@$versionName\"")
         buildConfigField("String", "FLAVOR_DEVELOPMENT", "\"dev\"")
@@ -266,6 +266,8 @@ android {
 
     buildTypes {
         release {
+            // Forcing feature flags on is for debug builds only
+            buildConfigField("String", "FORCED_ENABLED_FEATURE_FLAGS", "\"\"")
             signingConfig = signingConfigs.getByName("debug")
         }
     }

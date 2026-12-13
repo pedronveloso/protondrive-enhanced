@@ -67,6 +67,7 @@ class SearchViewModel @Inject constructor(
     private val session = MutableStateFlow<SearchSession?>(null)
     private val cache = LoadSearchResults.Cache()
     private val loadingResults = MutableStateFlow(false)
+    private val openFailed = MutableStateFlow(false)
     private val status = searchIndexingManager.status(userId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -90,11 +91,17 @@ class SearchViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val viewState: StateFlow<SearchViewState> = combine(query, groups, session, status, loadingResults) { text, groups, session, status, loading ->
+    val viewState: StateFlow<SearchViewState> = combine(
+        query,
+        groups,
+        session,
+        status,
+        combine(loadingResults, openFailed) { loading, failed -> loading to failed },
+    ) { text, groups, session, status, (loading, failed) ->
         SearchViewState(
             query = text,
             groups = groups,
-            isLoading = session == null || (loading && groups.isEmpty()),
+            isLoading = (session == null && !failed) || (loading && groups.isEmpty()),
             filesReadyWhileIndexing = status?.takeUnless { it.isComplete }?.filesIndexed,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SearchViewState(query = query.value))
@@ -115,10 +122,11 @@ class SearchViewModel @Inject constructor(
     }
 
     private suspend fun openIndex() {
-        coRunCatching {
-            fileNameSearch.index(userId)
-            session.value = fileNameSearch.open(userId)
-        }
+        // Bringing the index up to date can fail (offline): what is already there can still be searched
+        coRunCatching { fileNameSearch.index(userId) }
+        coRunCatching { session.value = fileNameSearch.open(userId) }
+            .onSuccess { openFailed.value = false }
+            .onFailure { openFailed.value = true }
     }
 
     private companion object {

@@ -26,6 +26,8 @@ import me.proton.core.drive.search.data.db.SearchDatabase
 import me.proton.core.drive.search.data.db.dao.SearchIndexEntryDao
 import me.proton.core.drive.search.data.db.entity.PendingLink
 import me.proton.core.drive.search.data.db.entity.SearchIndexEntryEntity
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /**
@@ -39,7 +41,7 @@ class SearchIndexer @Inject constructor(
     private val decryptor: SearchNameDecryptor,
 ) {
     /** Indexes every pending link of [shareId], returns how many entries were written. */
-    suspend fun indexPending(userId: UserId, shareId: String): Int {
+    suspend fun indexPending(userId: UserId, shareId: String): Int = lock.withLock {
         val key = keyProvider.get(userId) ?: run {
             // Entries written with a key that is gone cannot be read any more: start again
             db.searchIndexEntryDao.deleteAll(userId)
@@ -48,13 +50,18 @@ class SearchIndexer @Inject constructor(
         var written = 0
         while (true) {
             val pending = db.searchIndexEntryDao.getPending(userId, shareId, MAX_ATTEMPTS, BATCH_SIZE)
-            if (pending.isEmpty()) return written
+            if (pending.isEmpty()) return@withLock written
             val entries = pending.groupBy { link -> link.parentId }.flatMap { (parentId, links) ->
                 val names = decryptor.decrypt(userId, shareId, parentId, links.map { link -> link.encryptedName })
                 links.zip(names) { link, name -> entry(userId, shareId, link, name, key, cipher) }
             }
-            written += save(entries)
+            val saved = save(entries)
+            // Nothing could be written: the same links would come back for ever
+            if (saved == 0) return@withLock written
+            written += saved
         }
+        @Suppress("UNREACHABLE_CODE")
+        written
     }
 
     private fun entry(
@@ -86,6 +93,8 @@ class SearchIndexer @Inject constructor(
     }
 
     companion object {
+        /** Indexing from the crawler and from the search screen must not run at the same time. */
+        private val lock = Mutex()
         const val BATCH_SIZE = 200
         const val MAX_ATTEMPTS = 3
     }
