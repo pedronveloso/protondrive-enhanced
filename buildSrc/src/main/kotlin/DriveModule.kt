@@ -256,7 +256,14 @@ val Project.versionCodeFromTags: Int get() = tags.countSubstrings("\n") + 2 // l
 
 val Project.gitCommitCount: String get() = "git rev-list --count HEAD".runCommand(rootDir)
 
-val Project.versionCodeFromGitCommitCount: Int get() = gitCommitCount.toInt()
+/**
+ * This fork has a short git history, so a plain commit count gives version codes far below the official app's
+ * (about 49,000). The offset keeps them above, so the fork can be installed over the official build and never
+ * looks older than it.
+ */
+private const val FORK_VERSION_CODE_OFFSET = 10_000
+
+val Project.versionCodeFromGitCommitCount: Int get() = gitCommitCount.toInt() + FORK_VERSION_CODE_OFFSET
 
 fun String.countSubstrings(substring: String): Int =
     split(substring).dropLastWhile { it.isEmpty() }.size - 1
