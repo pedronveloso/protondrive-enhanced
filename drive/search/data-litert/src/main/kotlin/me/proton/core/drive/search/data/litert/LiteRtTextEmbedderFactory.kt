@@ -42,7 +42,7 @@ class LiteRtTextEmbedderFactory @Inject constructor(
             EmbeddingEngineConfig(
                 modelPath = modelPath,
                 backend = backend.toLiteRt(),
-                cacheDir = File(context.cacheDir, "litert/${backend.name.lowercase()}").apply { mkdirs() }.path,
+                cacheDir = File(cacheRoot(), backend.name.lowercase()).apply { mkdirs() }.path,
             )
         )
         runCatching { engine.initialize() }
@@ -50,6 +50,12 @@ class LiteRtTextEmbedderFactory @Inject constructor(
             .getOrThrow()
         return LiteRtTextEmbedder(engine)
     }
+
+    override fun clearCache() {
+        cacheRoot().deleteRecursively()
+    }
+
+    private fun cacheRoot() = File(context.cacheDir, "litert")
 
     private fun ComputeBackend.toLiteRt(): Backend = when (this) {
         ComputeBackend.NPU -> {

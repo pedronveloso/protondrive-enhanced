@@ -29,7 +29,12 @@ interface SearchSettings {
     /** Indexing runs on unmetered networks only. Off by default. */
     fun wifiOnly(userId: UserId): Flow<Boolean>
 
+    /** Search by meaning with an on-device model. Off unless the user turned it on. */
+    fun smartSearchEnabled(userId: UserId): Flow<Boolean>
+
     suspend fun setEnabled(userId: UserId, enabled: Boolean)
 
     suspend fun setWifiOnly(userId: UserId, wifiOnly: Boolean)
+
+    suspend fun setSmartSearchEnabled(userId: UserId, enabled: Boolean)
 }

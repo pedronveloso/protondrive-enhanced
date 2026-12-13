@@ -36,6 +36,8 @@ driveModule(
 
     implementation(libs.androidx.dataStore.preferences)
     implementation(libs.core.presentation)
+    // For the model download: a plain client, so that nothing of the Proton account goes with it
+    implementation(libs.okhttp)
     implementation(project(":drive:announce-event:domain"))
     implementation(project(":drive:crypto-base:domain"))
     implementation(project(":drive:folder:domain"))

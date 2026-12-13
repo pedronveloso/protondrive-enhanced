@@ -33,4 +33,7 @@ interface TextEmbedder : AutoCloseable {
 interface TextEmbedderFactory {
     /** Loads the model at [modelPath] on [backend]; throws when that backend cannot run it. */
     fun create(modelPath: String, backend: ComputeBackend): TextEmbedder
+
+    /** Removes what loading models left behind, to make their next load quicker. */
+    fun clearCache()
 }

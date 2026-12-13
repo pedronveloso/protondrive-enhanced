@@ -77,6 +77,7 @@ class GetUserDataStore @Inject constructor(
         private const val KEY_BLACK_FRIDAY_2026_UPGRADE_PROMO_LAST_SHOWN = "black_friday_2026_upgrade_last_shown"
         private const val KEY_SEARCH_ENABLED = "search_enabled"
         private const val KEY_SEARCH_WIFI_ONLY = "search_wifi_only"
+        private const val KEY_SEARCH_SMART_ENABLED = "search_smart_enabled"
     }
 
     data object Keys {
@@ -96,5 +97,6 @@ class GetUserDataStore @Inject constructor(
         )
         val searchEnabled get() = booleanPreferencesKey(KEY_SEARCH_ENABLED)
         val searchWifiOnly get() = booleanPreferencesKey(KEY_SEARCH_WIFI_ONLY)
+        val searchSmartEnabled get() = booleanPreferencesKey(KEY_SEARCH_SMART_ENABLED)
     }
 }

@@ -30,12 +30,14 @@ import me.proton.core.drive.search.data.index.SearchNameDecryptor
 import me.proton.core.drive.search.data.repository.SearchDataRepositoryImpl
 import me.proton.core.drive.search.data.manager.AnnounceSearchIndexingNotifier
 import me.proton.core.drive.search.data.manager.SearchIndexingManagerImpl
+import me.proton.core.drive.search.data.manager.SmartSearchModelImpl
 import me.proton.core.drive.search.data.settings.SearchSettingsImpl
 import me.proton.core.drive.search.domain.usecase.FileNameSearch
 import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
 import me.proton.core.drive.search.domain.usecase.SearchIndexingNotifier
 import me.proton.core.drive.search.domain.usecase.SearchSettings
 import me.proton.core.drive.search.domain.repository.SearchDataRepository
+import me.proton.core.drive.search.domain.usecase.SmartSearchModel
 import javax.inject.Singleton
 
 @Module
@@ -62,6 +64,10 @@ interface SearchBindModule {
     @Binds
     @Singleton
     fun bindsSearchIndexingManager(impl: SearchIndexingManagerImpl): SearchIndexingManager
+
+    @Binds
+    @Singleton
+    fun bindsSmartSearchModel(impl: SmartSearchModelImpl): SmartSearchModel
 
     @Binds
     fun bindsSearchIndexingNotifier(impl: AnnounceSearchIndexingNotifier): SearchIndexingNotifier

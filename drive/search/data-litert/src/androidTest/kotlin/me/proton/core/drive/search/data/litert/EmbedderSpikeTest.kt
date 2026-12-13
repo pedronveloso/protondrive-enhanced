@@ -80,9 +80,10 @@ class EmbedderSpikeTest {
         var start = System.nanoTime()
         factory.create(model.path, backend).use { embedder ->
             log("$backend load ms=${millisSince(start)}")
-            val query = embedder.embed("task: search result | query: invoice")
-            val related = embedder.embed("title: none | text: electricity bill march pdf")
-            val unrelated = embedder.embed("title: none | text: holiday beach photo jpg")
+            // The names the app tries a backend with before using it
+            val query = embedder.embed("task: search result | query: puppy")
+            val related = embedder.embed("title: none | text: dog_in_the_snow.jpg")
+            val unrelated = embedder.embed("title: none | text: tax_return_2024.pdf")
             start = System.nanoTime()
             repeat(RUNS) { index -> embedder.embed("title: Documents | text: quarterly report $index pdf") }
             log("$backend per item ms=${millisSince(start) / RUNS}")
