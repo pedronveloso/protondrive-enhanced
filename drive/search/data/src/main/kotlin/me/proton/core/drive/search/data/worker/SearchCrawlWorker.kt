@@ -39,7 +39,6 @@ import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
 import me.proton.core.drive.search.domain.usecase.SearchIndexingNotifier
 import me.proton.core.drive.search.domain.usecase.SearchSettings
 import me.proton.core.drive.announce.event.domain.entity.Event
-import me.proton.core.drive.base.domain.extension.getOrNull
 import me.proton.core.drive.base.domain.util.coRunCatching
 import me.proton.core.drive.notification.domain.entity.NotificationId
 import me.proton.core.drive.share.domain.usecase.GetMainShare
@@ -77,7 +76,8 @@ class SearchCrawlWorker @AssistedInject constructor(
         if (appLifecycleProvider.state.value == AppLifecycleProvider.State.Foreground) setForeground()
         val shareId = getMainShare(userId).toResult().getOrElse { error ->
             CoreLogger.w(LogTag.DEFAULT, "Search indexing cannot find the main share: ${error.javaClass.simpleName}")
-            return Result.retry()
+            // An account that never gets a main share would be retried for ever
+            return if (runAttemptCount >= MAX_SHARE_ATTEMPTS) Result.failure() else Result.retry()
         }.id.id
         val start = System.currentTimeMillis()
         var lastNotified = 0L
@@ -117,8 +117,11 @@ class SearchCrawlWorker @AssistedInject constructor(
     }
 
     private suspend fun setForeground() {
-        createForegroundInfo().getOrNull(LogTag.NOTIFICATION, "Failed creating foreground info")
-            ?.let { foregroundInfo -> setForeground(foregroundInfo) }
+        createForegroundInfo()
+            .onSuccess { foregroundInfo -> setForeground(foregroundInfo) }
+            .onFailure { error ->
+                CoreLogger.w(LogTag.NOTIFICATION, "Failed creating foreground info: ${error.javaClass.simpleName}")
+            }
     }
 
     private suspend fun status(shareId: String): SearchIndexStatus =
@@ -130,5 +133,6 @@ class SearchCrawlWorker @AssistedInject constructor(
         const val KEY_USER_ID = "userId"
         const val RUN_DURATION_MS = 8 * 60 * 1000L
         const val NOTIFY_INTERVAL_MS = 2_000L
+        const val MAX_SHARE_ATTEMPTS = 5
     }
 }

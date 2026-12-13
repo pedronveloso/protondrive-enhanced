@@ -102,9 +102,6 @@ abstract class SearchIndexEntryDao : BaseDao<SearchIndexEntryEntity>() {
     """)
     abstract suspend fun getNames(userId: UserId, shareId: String, linkIds: List<String>): List<IndexedName>
 
-    @Query("SELECT COUNT(*) FROM SearchIndexEntryEntity WHERE user_id = :userId AND name_blob IS NOT NULL")
-    abstract fun getIndexedCount(userId: UserId): kotlinx.coroutines.flow.Flow<Long>
-
     @Query("DELETE FROM SearchIndexEntryEntity WHERE user_id = :userId")
     abstract suspend fun deleteAll(userId: UserId)
 

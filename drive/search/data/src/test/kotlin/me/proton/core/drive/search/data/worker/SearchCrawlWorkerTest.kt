@@ -82,10 +82,10 @@ class SearchCrawlWorkerTest {
         every { state } returns MutableStateFlow(AppLifecycleProvider.State.Background)
     }
 
-    private fun worker() = TestListenableWorkerBuilder<SearchCrawlWorker>(
+    private fun worker(attempt: Int = 0) = TestListenableWorkerBuilder<SearchCrawlWorker>(
         context,
         inputData = workDataOf(SearchCrawlWorker.KEY_USER_ID to userId.id),
-    ).setWorkerFactory(object : WorkerFactory() {
+    ).setRunAttemptCount(attempt).setWorkerFactory(object : WorkerFactory() {
         override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
             SearchCrawlWorker(
                 appContext, workerParameters, getMainShare, crawler, indexer, settings, notifier, manager,
@@ -147,5 +147,13 @@ class SearchCrawlWorkerTest {
 
         assertEquals(7, info.notificationId)
         assertTrue(info.notification === notification)
+    }
+
+    @Test
+    fun aMissingMainShareIsRetriedThenGivenUp() = runTest {
+        every { getMainShare(userId) } returns flowOf(DataResult.Error.Local("no share", null))
+
+        assertEquals(ListenableWorker.Result.retry(), worker(attempt = 0).doWork())
+        assertEquals(ListenableWorker.Result.failure(), worker(attempt = SearchCrawlWorker.MAX_SHARE_ATTEMPTS).doWork())
     }
 }

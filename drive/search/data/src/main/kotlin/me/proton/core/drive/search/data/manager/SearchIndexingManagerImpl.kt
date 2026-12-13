@@ -25,9 +25,13 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -35,6 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.transform
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -90,7 +95,23 @@ class SearchIndexingManagerImpl @Inject constructor(
 
     override suspend fun disable(userId: UserId) {
         stop(userId)
+        awaitStopped(userId)
         if (searchDataRepository.hasSearchData(userId)) searchDataRepository.removeSearchData(userId)
+    }
+
+    /**
+     * Cancelling work is asynchronous: a run still going could write after the index is removed, so wait for it
+     * to end (a few seconds at most) before removing anything.
+     */
+    private suspend fun awaitStopped(userId: UserId) {
+        withTimeoutOrNull(STOP_TIMEOUT) {
+            while (isRunning(userId)) delay(STOP_POLL)
+        }
+    }
+
+    private suspend fun isRunning(userId: UserId): Boolean = withContext(Dispatchers.IO) {
+        workManager.getWorkInfosForUniqueWork(uniqueName(userId)).get()
+            .any { info -> info.state == WorkInfo.State.RUNNING }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -113,6 +134,8 @@ class SearchIndexingManagerImpl @Inject constructor(
         const val TAG = "search_indexing"
         private const val BACKOFF_MINUTES = 1L
         private val STATUS_INTERVAL = 1.seconds
+        private val STOP_TIMEOUT = 10.seconds
+        private val STOP_POLL = 200.milliseconds
 
         fun uniqueName(userId: UserId) = "search_indexing_${userId.id}"
     }

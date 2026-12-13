@@ -253,7 +253,7 @@ class SearchCrawlerTest {
     }
 
     @Test
-    fun statusCountsFoldersAndFiles() = runTest {
+    fun statusCountsListedAndPendingFolders() = runTest {
         server["root-id"] = listOf(entity("docs", "root-id", 1L))
         server["docs"] = listOf(entity("a", "docs"))
         crawl()
@@ -262,7 +262,8 @@ class SearchCrawlerTest {
 
         assertEquals(2, status.foldersListed)
         assertEquals(0, status.foldersPending)
-        assertNotNull(status)
+        // Nothing was indexed by the crawl alone
+        assertEquals(0, status.itemsIndexed)
     }
 
     @Test

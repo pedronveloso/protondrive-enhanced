@@ -3,7 +3,7 @@
   "small_model": "opencode/deepseek-v4.1-flash-free",
   "agent": {
     "pr-review": {
-      "description": "Read-only pull-request reviewer for CI. It can read the diff and the repository, nothing else.",
+      "description": "Read-only pull-request reviewer for CI. Shell access is limited to the diff, the history and the pull request; files are read with the built-in tools, which stay in the workspace.",
       "mode": "primary",
       "temperature": 0.1,
       "permission": {
@@ -14,13 +14,7 @@
           "git show*": "allow",
           "git status*": "allow",
           "gh pr diff*": "allow",
-          "gh pr view*": "allow",
-          "rg *": "allow",
-          "cat *": "allow",
-          "ls*": "allow",
-          "head *": "allow",
-          "tail *": "allow",
-          "wc *": "allow"
+          "gh pr view*": "allow"
         }
       }
     }
