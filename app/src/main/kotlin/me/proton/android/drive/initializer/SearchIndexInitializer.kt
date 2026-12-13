@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import me.proton.android.drive.extension.log
 import me.proton.core.accountmanager.domain.AccountManager
 import me.proton.core.accountmanager.presentation.observe
 import me.proton.core.accountmanager.presentation.onAccountReady
@@ -41,10 +40,10 @@ import me.proton.core.drive.base.domain.util.coRunCatching
 import me.proton.core.drive.feature.flag.domain.entity.FeatureFlag
 import me.proton.core.drive.feature.flag.domain.entity.FeatureFlagId.Companion.driveAndroidFileNameSearch
 import me.proton.core.drive.feature.flag.domain.usecase.GetFeatureFlagFlow
-import me.proton.core.drive.search.domain.entity.SearchIndexingAction
-import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
+import me.proton.core.drive.search.domain.usecase.ApplySearchIndexingState
 import me.proton.core.drive.search.domain.usecase.SearchSettings
 import me.proton.core.presentation.app.AppLifecycleProvider
+import me.proton.core.util.kotlin.CoreLogger
 
 /**
  * Keeps file name indexing in line with the feature flag and the user's setting. Indexing starts when both are
@@ -82,18 +81,14 @@ class SearchIndexInitializer : Initializer<Unit> {
                                     FeatureFlag.State.DISABLED -> false
                                     FeatureFlag.State.NOT_FOUND -> null
                                 }
-                                when (SearchIndexingAction.of(flagOn, enabled)) {
-                                    SearchIndexingAction.START -> {
-                                        // Constraints are fixed when the work is scheduled
-                                        if (previous?.third != null && previous?.third != wifiOnly) {
-                                            searchIndexingManager.stop(userId)
-                                        }
-                                        searchIndexingManager.start(userId)
-                                    }
-                                    SearchIndexingAction.DISABLE -> searchIndexingManager.disable(userId)
-                                    SearchIndexingAction.NONE -> Unit
-                                }
-                            }.onFailure { error -> error.log(LogTag.DEFAULT, "Failed to update search indexing") }
+                                applySearchIndexingState(userId, flagOn, enabled, wifiOnly, previous?.third)
+                            }.onFailure { error ->
+                                // The class only: the message of an exception may say more than a log should
+                                CoreLogger.w(
+                                    LogTag.DEFAULT,
+                                    "Failed to update search indexing: ${error.javaClass.simpleName}",
+                                )
+                            }
                             previous = current
                         }
                         .launchIn(scopes[userId])
@@ -117,6 +112,6 @@ class SearchIndexInitializer : Initializer<Unit> {
         val appLifecycleProvider: AppLifecycleProvider
         val getFeatureFlagFlow: GetFeatureFlagFlow
         val searchSettings: SearchSettings
-        val searchIndexingManager: SearchIndexingManager
+        val applySearchIndexingState: ApplySearchIndexingState
     }
 }
