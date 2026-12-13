@@ -3,14 +3,24 @@
   "small_model": "opencode/deepseek-v4.1-flash-free",
   "agent": {
     "pr-review": {
-      "description": "Read-only pull-request reviewer for CI. Builds are blocked, review only.",
+      "description": "Read-only pull-request reviewer for CI. It can read the diff and the repository, nothing else.",
       "mode": "primary",
       "temperature": 0.1,
       "permission": {
         "bash": {
-          "*": "allow",
-          "*gradlew*": "deny",
-          "*gradle*": "deny"
+          "*": "deny",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "git show*": "allow",
+          "git status*": "allow",
+          "gh pr diff*": "allow",
+          "gh pr view*": "allow",
+          "rg *": "allow",
+          "cat *": "allow",
+          "ls*": "allow",
+          "head *": "allow",
+          "tail *": "allow",
+          "wc *": "allow"
         }
       }
     }
