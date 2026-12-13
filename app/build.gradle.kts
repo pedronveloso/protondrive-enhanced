@@ -264,6 +264,25 @@ android {
         viewBinding = true // required by Core presentation
     }
 
+    packaging {
+        jniLibs {
+            // Smart search on the Qualcomm NPU loads its libraries by file from nativeLibraryDir
+            useLegacyPackaging = true
+            // Of the Qualcomm runtime only the HTP (NPU) backend is used, with precompiled models, for the
+            // Hexagon versions of the chips we have model files for (v73, v75, v79, v81)
+            excludes += listOf(
+                "**/libQnnHtpPrepare.so",
+                "**/libQnnGpu*.so",
+                "**/libQnnDsp*.so",
+                "**/libQnnHtpV68*.so",
+                "**/libQnnHtpV69*.so",
+                "**/libQnnHtpV85*.so",
+                // Compiles models on the phone; the NPU models used here come already compiled
+                "**/libLiteRtCompilerPlugin_Qualcomm.so",
+            )
+        }
+    }
+
     buildTypes {
         release {
             // Forcing feature flags on is for debug builds only
