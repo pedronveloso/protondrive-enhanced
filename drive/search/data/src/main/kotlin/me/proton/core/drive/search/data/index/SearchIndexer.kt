@@ -41,7 +41,24 @@ class SearchIndexer @Inject constructor(
     private val decryptor: SearchNameDecryptor,
 ) {
     /** Indexes every pending link of [shareId], returns how many entries were written. */
-    suspend fun indexPending(userId: UserId, shareId: String): Int = lock.withLock {
+    suspend fun indexPending(userId: UserId, shareId: String): Int = index(userId, shareId) { limit ->
+        db.searchIndexEntryDao.getPending(userId, shareId, MAX_ATTEMPTS, limit)
+    }
+
+    /**
+     * Indexes the pending links that are directly in [parentId], for after a page of that folder was stored.
+     * It does not replace [indexPending], which also finds what changed anywhere else.
+     */
+    suspend fun indexPendingIn(userId: UserId, shareId: String, parentId: String): Int =
+        index(userId, shareId) { limit ->
+            db.searchIndexEntryDao.getPendingIn(userId, shareId, parentId, MAX_ATTEMPTS, limit)
+        }
+
+    private suspend fun index(
+        userId: UserId,
+        shareId: String,
+        pending: suspend (limit: Int) -> List<PendingLink>,
+    ): Int = lock.withLock {
         val key = keyProvider.get(userId) ?: run {
             // Entries written with a key that is gone cannot be read any more: start again
             db.searchIndexEntryDao.deleteAll(userId)
@@ -49,9 +66,9 @@ class SearchIndexer @Inject constructor(
         }
         var written = 0
         while (true) {
-            val pending = db.searchIndexEntryDao.getPending(userId, shareId, MAX_ATTEMPTS, BATCH_SIZE)
-            if (pending.isEmpty()) return@withLock written
-            val entries = pending.groupBy { link -> link.parentId }.flatMap { (parentId, links) ->
+            val batch = pending(BATCH_SIZE)
+            if (batch.isEmpty()) return@withLock written
+            val entries = batch.groupBy { link -> link.parentId }.flatMap { (parentId, links) ->
                 val names = decryptor.decrypt(userId, shareId, parentId, links.map { link -> link.encryptedName })
                 links.zip(names) { link, name -> entry(userId, shareId, link, name, key, cipher) }
             }

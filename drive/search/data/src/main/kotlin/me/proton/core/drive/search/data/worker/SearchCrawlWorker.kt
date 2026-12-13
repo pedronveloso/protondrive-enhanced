@@ -85,8 +85,9 @@ class SearchCrawlWorker @AssistedInject constructor(
             userId = userId,
             shareId = shareId,
             canContinue = { System.currentTimeMillis() - start < RUN_DURATION_MS },
-            onProgress = {
-                indexer.indexPending(userId, shareId)
+            onProgress = { folderId ->
+                // Only the folder just listed: looking at every link after each page gets slower with the account
+                indexer.indexPendingIn(userId, shareId, folderId)
                 val now = System.currentTimeMillis()
                 if (now - lastNotified >= NOTIFY_INTERVAL_MS) {
                     lastNotified = now

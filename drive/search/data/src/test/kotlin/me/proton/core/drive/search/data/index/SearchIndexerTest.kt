@@ -60,6 +60,20 @@ class SearchIndexerTest {
     private suspend fun entries() = db.searchIndexEntryDao.getAll(userId).associateBy { it.linkId }
 
     @Test
+    fun indexesOnlyTheChildrenOfTheGivenFolderThenTheFullPassFindsTheRest() = runTest {
+        link("docs", "enc:Docs", type = 1L)
+        link("in-docs", "enc:Taxes.pdf", parent = "docs")
+        link("elsewhere", "enc:Photo.jpg")
+
+        val written = indexer.indexPendingIn(userId, shareId, "docs")
+
+        assertEquals(1, written)
+        assertEquals(setOf("in-docs"), entries().keys)
+        assertEquals(2, indexer.indexPending(userId, shareId))
+        assertEquals(setOf("docs", "in-docs", "elsewhere"), entries().keys)
+    }
+
+    @Test
     fun indexesNewLinksButNotTheRoot() = runTest {
         link("a", "enc:Report.pdf")
         link("b", "enc:Photos", type = 1L)

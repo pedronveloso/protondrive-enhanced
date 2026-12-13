@@ -60,7 +60,7 @@ class SearchCrawler @Inject constructor(
     private enum class FolderResult { LISTED, PARTIAL, FAILED, GONE }
 
     /**
-     * @param onProgress called after each stored page
+     * @param onProgress called after each stored page, with the id of the folder it belongs to
      * @param canContinue checked between pages
      */
     suspend fun crawl(
@@ -69,7 +69,7 @@ class SearchCrawler @Inject constructor(
         now: () -> Long = System::currentTimeMillis,
         pageDelayMs: Long = PAGE_DELAY_MS,
         canContinue: () -> Boolean = { true },
-        onProgress: suspend () -> Unit = {},
+        onProgress: suspend (folderId: String) -> Unit = {},
     ): Outcome {
         var failures = 0
         while (true) {
@@ -96,7 +96,7 @@ class SearchCrawler @Inject constructor(
         now: () -> Long,
         pageDelayMs: Long,
         canContinue: () -> Boolean,
-        onProgress: suspend () -> Unit,
+        onProgress: suspend (folderId: String) -> Unit,
     ): FolderResult {
         val folderId = FolderId(ShareId(userId, shareId), candidate.folderId)
         val pageSize = configurationProvider.uiPageSize
@@ -132,7 +132,7 @@ class SearchCrawler @Inject constructor(
             )
             // The folder was deleted while it was being listed
             if (!recorded) return FolderResult.GONE
-            onProgress()
+            onProgress(candidate.folderId)
             if (last) return FolderResult.LISTED
             page++
             if (!canContinue()) return FolderResult.PARTIAL

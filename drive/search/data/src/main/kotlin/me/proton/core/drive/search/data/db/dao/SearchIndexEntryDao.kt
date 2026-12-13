@@ -59,6 +59,31 @@ abstract class SearchIndexEntryDao : BaseDao<SearchIndexEntryEntity>() {
     """)
     abstract suspend fun getPending(userId: UserId, shareId: String, maxAttempts: Int, limit: Int): List<PendingLink>
 
+    /** Like [getPending], for the children of one folder only: cheap enough to run after each crawled page. */
+    @Query("""
+        SELECT l.id AS link_id, l.parent_id AS parent_id, l.name AS name, l.hash AS hash,
+            CASE WHEN e.fingerprint = l.hash || '|' || substr(l.name, -$FINGERPRINT_TAIL_LENGTH)
+                THEN e.attempts ELSE 0 END AS attempts
+        FROM LinkEntity l
+        LEFT JOIN SearchIndexEntryEntity e
+            ON e.user_id = l.user_id AND e.share_id = l.share_id AND e.link_id = l.id
+        WHERE l.user_id = :userId AND l.share_id = :shareId AND l.parent_id = :parentId
+            AND (
+                e.link_id IS NULL
+                OR e.fingerprint != l.hash || '|' || substr(l.name, -$FINGERPRINT_TAIL_LENGTH)
+                OR (e.name_blob IS NULL AND e.attempts < :maxAttempts)
+            )
+        ORDER BY l.id
+        LIMIT :limit
+    """)
+    abstract suspend fun getPendingIn(
+        userId: UserId,
+        shareId: String,
+        parentId: String,
+        maxAttempts: Int,
+        limit: Int,
+    ): List<PendingLink>
+
     @Query("""
         SELECT l.id AS link_id, l.parent_id AS parent_id, l.type AS type, l.last_modified AS last_modified,
             l.trashed_time AS trashed_time, e.name_blob AS name_blob

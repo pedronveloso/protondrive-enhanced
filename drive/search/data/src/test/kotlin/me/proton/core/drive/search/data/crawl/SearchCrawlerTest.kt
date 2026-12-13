@@ -116,7 +116,7 @@ class SearchCrawlerTest {
     private fun entity(id: String, parent: String, type: Long = 2L) =
         NullableLinkEntity(userId = userId, shareId = shareId, id = id, parentId = parent, type = type, signatureAddress = "")
 
-    private suspend fun crawl(canContinue: () -> Boolean = { true }, onProgress: suspend () -> Unit = {}) =
+    private suspend fun crawl(canContinue: () -> Boolean = { true }, onProgress: suspend (String) -> Unit = {}) =
         crawler.crawl(userId, shareId, now = { clock }, pageDelayMs = 0, canContinue = canContinue, onProgress = onProgress)
 
     private suspend fun storedIds() =
