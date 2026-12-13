@@ -112,14 +112,14 @@ class SearchViewModel @Inject constructor(
             query = text,
             groups = groups,
             isLoading = (session == null && !failed) || (loading && groups.isEmpty()),
-            filesReadyWhileIndexing = status?.takeUnless { it.isComplete }?.filesIndexed,
+            itemsReadyWhileIndexing = status?.takeUnless { it.isComplete }?.itemsIndexed,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SearchViewState(query = query.value))
 
     init {
         viewModelScope.launch { openIndex() }
         // Names found by the crawl while the screen is open show up without leaving it
-        status.map { it?.filesIndexed }
+        status.map { it?.itemsIndexed }
             .distinctUntilChanged()
             .debounce(REFRESH_DEBOUNCE_MS)
             .onEach { openIndex() }

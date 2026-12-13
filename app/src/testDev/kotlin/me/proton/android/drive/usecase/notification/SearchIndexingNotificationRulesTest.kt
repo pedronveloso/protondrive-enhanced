@@ -34,8 +34,8 @@ import org.junit.Test
 class SearchIndexingNotificationRulesTest {
 
     private val userId = UserId("user")
-    private val progress = Event.SearchIndexing(filesIndexed = 10, foldersListed = 1, foldersPending = 2)
-    private val finished = Event.SearchIndexing(filesIndexed = 0, foldersListed = 0, foldersPending = 0, finished = true)
+    private val progress = Event.SearchIndexing(itemsIndexed = 10, foldersListed = 1, foldersPending = 2)
+    private val finished = Event.SearchIndexing(itemsIndexed = 0, foldersListed = 0, foldersPending = 0, finished = true)
     private val notificationId = CreateUserNotificationId()(userId, progress)
 
     private fun repository(stored: Event?) = mockk<NotificationRepository> {

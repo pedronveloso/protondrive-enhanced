@@ -185,7 +185,7 @@ sealed class Event {
     /** Progress of the background indexing of file names. [finished] ends the notification. */
     @Serializable
     data class SearchIndexing(
-        val filesIndexed: Long,
+        val itemsIndexed: Long,
         val foldersListed: Long,
         val foldersPending: Long,
         val finished: Boolean = false,

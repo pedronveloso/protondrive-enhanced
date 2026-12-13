@@ -28,19 +28,19 @@ class SearchIndexStatusTest {
 
     @Test
     fun noProgressBeforeTheFirstFolderIsListed() =
-        assertNull(SearchIndexStatus(filesIndexed = 0, foldersListed = 0, foldersPending = 1).progress)
+        assertNull(SearchIndexStatus(itemsIndexed = 0, foldersListed = 0, foldersPending = 1).progress)
 
     @Test
     fun progressIsTheShareOfFoldersListed() =
-        assertEquals(0.25f, SearchIndexStatus(filesIndexed = 10, foldersListed = 1, foldersPending = 3).progress)
+        assertEquals(0.25f, SearchIndexStatus(itemsIndexed = 10, foldersListed = 1, foldersPending = 3).progress)
 
     @Test
     fun completeWhenNothingIsPending() {
-        assertTrue(SearchIndexStatus(filesIndexed = 10, foldersListed = 4, foldersPending = 0).isComplete)
-        assertEquals(1f, SearchIndexStatus(filesIndexed = 10, foldersListed = 4, foldersPending = 0).progress)
+        assertTrue(SearchIndexStatus(itemsIndexed = 10, foldersListed = 4, foldersPending = 0).isComplete)
+        assertEquals(1f, SearchIndexStatus(itemsIndexed = 10, foldersListed = 4, foldersPending = 0).progress)
     }
 
     @Test
     fun notCompleteBeforeAnythingIsListed() =
-        assertFalse(SearchIndexStatus(filesIndexed = 0, foldersListed = 0, foldersPending = 0).isComplete)
+        assertFalse(SearchIndexStatus(itemsIndexed = 0, foldersListed = 0, foldersPending = 0).isComplete)
 }

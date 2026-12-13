@@ -144,13 +144,13 @@ class SearchViewModelTest {
     fun theBannerShowsWhileIndexingAndGoesWhenDone() = runTest {
         val viewModel = viewModel()
         viewModel.viewState.first { !it.isLoading }
-        assertNull(viewModel.viewState.value.filesReadyWhileIndexing)
+        assertNull(viewModel.viewState.value.itemsReadyWhileIndexing)
 
-        status.tryEmit(SearchIndexStatus(filesIndexed = 42, foldersListed = 1, foldersPending = 3))
-        assertEquals(42L, viewModel.viewState.first { it.filesReadyWhileIndexing != null }.filesReadyWhileIndexing)
+        status.tryEmit(SearchIndexStatus(itemsIndexed = 42, foldersListed = 1, foldersPending = 3))
+        assertEquals(42L, viewModel.viewState.first { it.itemsReadyWhileIndexing != null }.itemsReadyWhileIndexing)
 
-        status.tryEmit(SearchIndexStatus(filesIndexed = 50, foldersListed = 4, foldersPending = 0))
-        assertNull(viewModel.viewState.first { it.filesReadyWhileIndexing == null }.filesReadyWhileIndexing)
+        status.tryEmit(SearchIndexStatus(itemsIndexed = 50, foldersListed = 4, foldersPending = 0))
+        assertNull(viewModel.viewState.first { it.itemsReadyWhileIndexing == null }.itemsReadyWhileIndexing)
     }
 
     @Test

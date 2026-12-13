@@ -123,7 +123,7 @@ class SearchCrawlWorker @AssistedInject constructor(
 
     private suspend fun status(shareId: String): SearchIndexStatus =
         db.searchCrawlFolderDao.observeStatus(userId, shareId).first().let { counts ->
-            SearchIndexStatus(counts.filesIndexed, counts.foldersListed, counts.foldersPending)
+            SearchIndexStatus(counts.itemsIndexed, counts.foldersListed, counts.foldersPending)
         }
 
     companion object {

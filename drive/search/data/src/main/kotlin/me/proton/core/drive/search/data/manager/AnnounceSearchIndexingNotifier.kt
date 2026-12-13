@@ -39,7 +39,7 @@ class AnnounceSearchIndexingNotifier @Inject constructor(
     }
 
     private fun event(status: SearchIndexStatus, finished: Boolean) = Event.SearchIndexing(
-        filesIndexed = status.filesIndexed,
+        itemsIndexed = status.itemsIndexed,
         foldersListed = status.foldersListed,
         foldersPending = status.foldersPending,
         finished = finished,

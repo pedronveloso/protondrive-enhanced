@@ -99,7 +99,7 @@ class SearchIndexingManagerImpl @Inject constructor(
     }.flatMapLatest { shareId ->
         shareId?.let {
             db.searchCrawlFolderDao.observeStatus(userId, shareId)
-                .map { counts -> SearchIndexStatus(counts.filesIndexed, counts.foldersListed, counts.foldersPending) }
+                .map { counts -> SearchIndexStatus(counts.itemsIndexed, counts.foldersListed, counts.foldersPending) }
                 // The counts change with every crawled page: pass the first at once, then at most one a second
                 .conflate()
                 .transform { status ->

@@ -34,7 +34,7 @@ data class SearchViewState(
     /** The index is not open yet. */
     val isLoading: Boolean = true,
     /** Files that can already be found while the rest is still being indexed, null once it is complete. */
-    val filesReadyWhileIndexing: Long? = null,
+    val itemsReadyWhileIndexing: Long? = null,
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
 }

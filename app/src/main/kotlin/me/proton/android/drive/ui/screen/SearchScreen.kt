@@ -102,12 +102,12 @@ fun SearchScreen(
             onBack = navigateBack,
             onSearch = { keyboard?.hide() },
         )
-        viewState.filesReadyWhileIndexing?.let { filesReady ->
+        viewState.itemsReadyWhileIndexing?.let { itemsReady ->
             Text(
                 text = pluralStringResource(
                     I18N.plurals.search_indexing_banner,
-                    filesReady.toInt(),
-                    filesReady.toInt(),
+                    itemsReady.toInt(),
+                    itemsReady.toInt(),
                 ),
                 style = ProtonTheme.typography.defaultSmallWeak,
                 modifier = Modifier

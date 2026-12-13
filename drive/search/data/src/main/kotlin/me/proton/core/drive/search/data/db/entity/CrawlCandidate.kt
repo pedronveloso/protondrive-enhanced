@@ -32,8 +32,8 @@ class CrawlCandidate(
 )
 
 class StatusCounts(
-    @ColumnInfo(name = "files_indexed")
-    val filesIndexed: Long,
+    @ColumnInfo(name = "items_indexed")
+    val itemsIndexed: Long,
     @ColumnInfo(name = "folders_listed")
     val foldersListed: Long,
     @ColumnInfo(name = "folders_pending")

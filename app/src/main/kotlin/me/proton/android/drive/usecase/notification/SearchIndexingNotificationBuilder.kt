@@ -40,14 +40,14 @@ class SearchIndexingNotificationBuilder @Inject constructor(
         notificationId: NotificationId.User,
         event: Event.SearchIndexing,
     ): NotificationCompat.Builder {
-        val progress = SearchIndexStatus(event.filesIndexed, event.foldersListed, event.foldersPending).progress
+        val progress = SearchIndexStatus(event.itemsIndexed, event.foldersListed, event.foldersPending).progress
         return commonBuilder(notificationId, event)
             .setContentTitle(appContext.getString(I18N.string.notification_content_title_search_indexing))
             .setContentText(
                 appContext.resources.getQuantityString(
                     I18N.plurals.notification_content_text_search_indexing,
-                    event.filesIndexed.toInt(),
-                    event.filesIndexed.toInt(),
+                    event.itemsIndexed.toInt(),
+                    event.itemsIndexed.toInt(),
                 )
             )
             .setProgress(PROGRESS_MAX, ((progress ?: 0f) * PROGRESS_MAX).toInt(), progress == null)

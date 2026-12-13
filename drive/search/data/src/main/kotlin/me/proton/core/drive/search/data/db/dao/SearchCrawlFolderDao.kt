@@ -67,7 +67,7 @@ abstract class SearchCrawlFolderDao : BaseDao<SearchCrawlFolderEntity>() {
     @Query("""
         SELECT
             (SELECT COUNT(*) FROM SearchIndexEntryEntity WHERE user_id = :userId AND name_blob IS NOT NULL)
-                AS files_indexed,
+                AS items_indexed,
             (SELECT COUNT(*) FROM SearchCrawlFolderEntity
                 WHERE user_id = :userId AND share_id = :shareId AND listed_at IS NOT NULL) AS folders_listed,
             (SELECT COUNT(*) FROM LinkEntity l

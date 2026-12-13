@@ -43,10 +43,10 @@ class AnnounceSearchIndexingNotifierTest {
 
     @Test
     fun updateAnnouncesTheCounts() = runTest {
-        notifier.update(userId, SearchIndexStatus(filesIndexed = 120, foldersListed = 3, foldersPending = 9))
+        notifier.update(userId, SearchIndexStatus(itemsIndexed = 120, foldersListed = 3, foldersPending = 9))
 
         val event = announced.captured as Event.SearchIndexing
-        assertEquals(120L, event.filesIndexed)
+        assertEquals(120L, event.itemsIndexed)
         assertEquals(3L, event.foldersListed)
         assertEquals(9L, event.foldersPending)
         assertFalse(event.finished)

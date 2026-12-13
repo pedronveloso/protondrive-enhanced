@@ -19,7 +19,8 @@
 package me.proton.core.drive.search.domain.entity
 
 data class SearchIndexStatus(
-    val filesIndexed: Long,
+    /** Files and folders whose name can be searched. */
+    val itemsIndexed: Long,
     val foldersListed: Long,
     val foldersPending: Long,
 ) {
