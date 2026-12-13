@@ -27,6 +27,7 @@ import me.proton.core.drive.search.data.db.SearchDatabase
 import me.proton.core.drive.search.data.db.entity.IndexedLink
 import me.proton.core.drive.search.domain.entity.SearchMatcher
 import me.proton.core.drive.search.domain.entity.SearchResult
+import me.proton.core.drive.search.domain.entity.SearchFolderPath
 import me.proton.core.drive.search.domain.entity.SearchResultGrouper
 import me.proton.core.drive.search.domain.entity.SearchResultGroup
 import me.proton.core.drive.search.domain.entity.SearchSession
@@ -54,12 +55,13 @@ class SearchSessionFactory @Inject constructor(
             val name = runCatching {
                 cipher.decrypt(key, SearchNameCipher.associatedData(userId.id, shareId, link.linkId), blob)
             }.getOrNull() ?: return@mapNotNull null
-            Entry(link, SearchText.normalize(name))
+            Entry(link, SearchText.normalize(name), name.takeIf { link.type == FOLDER_TYPE })
         }
         return InMemorySearchSession(ShareId(userId, shareId), entries)
     }
 
-    internal class Entry(val link: IndexedLink, val normalizedName: String)
+    /** [folderName] is kept for folders only: it is what the path of a result is made of. */
+    internal class Entry(val link: IndexedLink, val normalizedName: String, val folderName: String? = null)
 
     private object EmptySession : SearchSession {
         override fun search(query: String): List<SearchResultGroup> = emptyList()
@@ -69,6 +71,21 @@ class SearchSessionFactory @Inject constructor(
         private val shareId: ShareId,
         private val entries: List<Entry>,
     ) : SearchSession {
+
+        private val folders: Map<String, Entry> = entries
+            .filter { entry -> entry.folderName != null }
+            .associateBy { entry -> entry.link.linkId }
+
+        override fun path(folderId: String): String {
+            val names = mutableListOf<String>()
+            // The folder itself is not part of its path, the top folder has no name in the index
+            var parent = folders[folderId]?.link?.parentId?.let(folders::get)
+            while (parent != null && names.size <= MAX_DEPTH) {
+                names.add(0, parent.folderName.orEmpty())
+                parent = parent.link.parentId?.let(folders::get)
+            }
+            return SearchFolderPath.format(names)
+        }
 
         override fun search(query: String): List<SearchResultGroup> {
             val terms = SearchText.terms(query)
@@ -93,5 +110,6 @@ class SearchSessionFactory @Inject constructor(
 
     private companion object {
         const val FOLDER_TYPE = 1L
+        const val MAX_DEPTH = 64
     }
 }

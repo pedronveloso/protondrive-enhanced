@@ -94,6 +94,21 @@ class SearchSessionFactoryTest {
     }
 
     @Test
+    fun saysWhereAFolderIsFromTheIndexAlone() = runTest {
+        link("docs", "Docs", type = 1L)
+        link("taxes", "Taxes", parent = "docs", type = 1L)
+        link("y2024", "2024", parent = "taxes", type = 1L)
+        indexer.indexPending(userId, shareId)
+
+        val session = factory.create(userId, shareId)
+
+        assertEquals("Docs / Taxes", session.path("y2024"))
+        assertEquals("Docs", session.path("taxes"))
+        assertEquals("", session.path("docs"))
+        assertEquals("", session.path("unknown"))
+    }
+
+    @Test
     fun aTrashedLinkIsNotFound() = runTest {
         link("a", "budget.xlsx", trashed = true)
 

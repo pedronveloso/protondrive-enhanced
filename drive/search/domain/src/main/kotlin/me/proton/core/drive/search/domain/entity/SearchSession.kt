@@ -22,4 +22,7 @@ package me.proton.core.drive.search.domain.entity
 interface SearchSession {
     /** Results grouped by containing folder, best first. Empty for a blank query. */
     fun search(query: String): List<SearchResultGroup>
+
+    /** Where [folderId] is, as a short path of the folders above it (see [SearchFolderPath]); empty at the top. */
+    fun path(folderId: String): String = ""
 }

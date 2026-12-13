@@ -70,7 +70,7 @@ class SearchViewModelTest {
         coEvery { status(userId) } returns status
     }
     private val loadSearchResults = mockk<LoadSearchResults> {
-        every { stream(any(), any()) } returns flowOf(listOf(found))
+        every { stream(any(), any(), any()) } returns flowOf(listOf(found))
     }
 
     @Before

@@ -83,7 +83,7 @@ class SearchViewModel @Inject constructor(
                 try {
                     val found = withContext(Dispatchers.Default) { session.search(text) }
                     // Groups show up as they are read, the slowest ones last
-                    emitAll(loadSearchResults.stream(found, cache))
+                    emitAll(loadSearchResults.stream(found, cache) { folderId -> session.path(folderId.id) })
                 } finally {
                     loadingResults.value = false
                 }

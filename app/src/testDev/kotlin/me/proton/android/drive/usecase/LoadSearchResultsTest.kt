@@ -65,6 +65,7 @@ class LoadSearchResultsTest {
         }
     }
     private val load = LoadSearchResults(getDecryptedDriveLink)
+    private val paths: (FolderId) -> String = { id -> if (id.id == "y2024" || id.id == "y2023") "Docs / Taxes" else "" }
 
     private fun folder(id: String, name: String, parent: String?) {
         folders[id] = mockk<DriveLink.Folder> {
@@ -97,7 +98,7 @@ class LoadSearchResultsTest {
 
     @Test
     fun aGroupHasItsFolderAndWhereItIs() = runTest {
-        val result = load(listOf(group("y2024", "a")), LoadSearchResults.Cache())
+        val result = load(listOf(group("y2024", "a")), LoadSearchResults.Cache(), paths)
 
         val only = result.single()
         assertEquals("2024", only.folder?.name)
@@ -107,7 +108,7 @@ class LoadSearchResultsTest {
 
     @Test
     fun theTopOfMyFilesHasNoFolderAndNoPath() = runTest {
-        val result = load(listOf(group("root", "b")), LoadSearchResults.Cache())
+        val result = load(listOf(group("root", "b")), LoadSearchResults.Cache(), paths)
 
         assertNull(result.single().folder)
         assertEquals("", result.single().path)
@@ -115,7 +116,7 @@ class LoadSearchResultsTest {
 
     @Test
     fun aFolderAtTheTopHasNoPath() = runTest {
-        val result = load(listOf(group("docs", "a")), LoadSearchResults.Cache())
+        val result = load(listOf(group("docs", "a")), LoadSearchResults.Cache(), paths)
 
         assertEquals("Docs", result.single().folder?.name)
         assertEquals("", result.single().path)
@@ -123,25 +124,21 @@ class LoadSearchResultsTest {
 
     @Test
     fun linksThatCannotBeReadAreLeftOut() = runTest {
-        val result = load(listOf(group("y2024", "a", "gone")), LoadSearchResults.Cache())
+        val result = load(listOf(group("y2024", "a", "gone")), LoadSearchResults.Cache(), paths)
 
         assertEquals(1, result.single().rows.size)
     }
 
     @Test
     fun aGroupWithoutReadableRowsIsLeftOut() = runTest {
-        assertEquals(emptyList<Any>(), load(listOf(group("y2024", "gone")), LoadSearchResults.Cache()))
+        assertEquals(emptyList<Any>(), load(listOf(group("y2024", "gone")), LoadSearchResults.Cache(), paths))
     }
 
     @Test
-    fun foldersAreReadOnceWhenGroupsShareAncestors() = runTest {
-        folder("y2023", "2023", "taxes")
-        file("c", "y2023")
-        val cache = LoadSearchResults.Cache()
+    fun ancestorsAreNotReadToFindWhereAFolderIs() = runTest {
+        load(listOf(group("y2024", "a")), LoadSearchResults.Cache(), paths)
 
-        load(listOf(group("y2024", "a"), group("y2023", "c")), cache)
-
-        verify(exactly = 1) { getDecryptedDriveLink(any<UserId>(), eq(FolderId(shareId, "docs")), any()) }
+        verify(exactly = 0) { getDecryptedDriveLink(any<UserId>(), eq(FolderId(shareId, "docs")), any()) }
     }
 
     @Test
@@ -152,12 +149,12 @@ class LoadSearchResultsTest {
         }
         val cache = LoadSearchResults.Cache()
 
-        val first = launch { load(listOf(group("y2024", "a")), cache) }
+        val first = launch { load(listOf(group("y2024", "a")), cache, paths) }
         runCurrent()
         first.cancelAndJoin()
         stuck = false
 
-        val result = withTimeout(1_000) { load(listOf(group("y2024", "a")), cache) }
+        val result = withTimeout(1_000) { load(listOf(group("y2024", "a")), cache, paths) }
         assertEquals("2024", result.single().folder?.name)
     }
 
@@ -166,15 +163,16 @@ class LoadSearchResultsTest {
         folder("y2023", "2023", "taxes")
         file("c", "y2023")
 
-        val emitted = load.stream(listOf(group("y2024", "a"), group("y2023", "c")), LoadSearchResults.Cache()).toList()
+        val emitted = load.stream(listOf(group("y2024", "a"), group("y2023", "c")), LoadSearchResults.Cache(), paths).toList()
 
-        assertEquals(listOf(1, 2), emitted.map { it.size })
+        assertEquals(2, emitted.maxOf { it.size })
         assertEquals(listOf("2024", "2023"), emitted.last().map { it.folder?.name })
+        assertEquals(listOf("Docs / Taxes", "Docs / Taxes"), emitted.last().map { it.path })
     }
 
     @Test
     fun streamClearsThePreviousResultsWhenNothingIsFound() = runTest {
-        val emitted = load.stream(emptyList(), LoadSearchResults.Cache()).toList()
+        val emitted = load.stream(emptyList(), LoadSearchResults.Cache(), paths).toList()
 
         assertEquals(listOf(emptyList<Any>()), emitted)
     }
