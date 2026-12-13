@@ -21,7 +21,13 @@ package me.proton.android.drive.usecase
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.runTest
 import me.proton.core.crypto.common.pgp.VerificationStatus
 import me.proton.core.domain.arch.DataResult
@@ -135,5 +141,22 @@ class LoadSearchResultsTest {
         load(listOf(group("y2024", "a"), group("y2023", "c")), cache)
 
         verify(exactly = 1) { getDecryptedDriveLink(any<UserId>(), eq(FolderId(shareId, "docs")), any()) }
+    }
+
+    @Test
+    fun aCancelledLoadDoesNotBlockTheNextOne() = runTest {
+        var stuck = true
+        every { getDecryptedDriveLink(any<UserId>(), eq(FolderId(shareId, "y2024")), any()) } answers {
+            if (stuck) flow { awaitCancellation() } else flowOf(DataResult.Success(ResponseSource.Local, folders.getValue("y2024")))
+        }
+        val cache = LoadSearchResults.Cache()
+
+        val first = launch { load(listOf(group("y2024", "a")), cache) }
+        runCurrent()
+        first.cancelAndJoin()
+        stuck = false
+
+        val result = withTimeout(1_000) { load(listOf(group("y2024", "a")), cache) }
+        assertEquals("2024", result.single().folder?.name)
     }
 }

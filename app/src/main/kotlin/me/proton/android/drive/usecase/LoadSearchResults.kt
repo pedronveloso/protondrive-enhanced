@@ -18,11 +18,14 @@
 
 package me.proton.android.drive.usecase
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import me.proton.android.drive.ui.viewstate.SearchGroup
@@ -45,6 +48,7 @@ class LoadSearchResults @Inject constructor(
     /** Folders already read, so that groups sharing ancestors do not read them twice. */
     class Cache {
         internal val folders = java.util.concurrent.ConcurrentHashMap<FolderId, Deferred<DriveLink.Folder?>>()
+        internal val files = java.util.concurrent.ConcurrentHashMap<FileId, DriveLink>()
         internal val permits = Semaphore(PARALLEL_READS)
     }
 
@@ -70,26 +74,42 @@ class LoadSearchResults @Inject constructor(
 
     private suspend fun load(linkId: LinkId, cache: Cache): DriveLink? = when (linkId) {
         is FolderId -> folder(linkId, cache)
-        is FileId -> cache.permits.withPermit {
+        is FileId -> cache.files[linkId] ?: cache.permits.withPermit {
             getDecryptedDriveLink(linkId, failOnDecryptionError = false).toResult().getOrNull()
-        }
+        }?.also { cache.files[linkId] = it }
         else -> null
     }
 
-    /** One read per folder, even when many results ask for it at the same time. */
-    private suspend fun folder(folderId: FolderId, cache: Cache): DriveLink.Folder? = coroutineScope {
-        val mine = CompletableDeferred<DriveLink.Folder?>()
-        val existing = cache.folders.putIfAbsent(folderId, mine)
-        if (existing != null) {
-            existing.await()
-        } else {
-            val link = cache.permits.withPermit {
-                getDecryptedDriveLink(folderId.userId, folderId, failOnDecryptionError = false)
-                    .toResult()
-                    .getOrNull()
+    /**
+     * One read per folder, even when many results ask for it at the same time.
+     * A read that was cancelled (the search restarted) is forgotten, never left for others to wait on.
+     */
+    private suspend fun folder(folderId: FolderId, cache: Cache): DriveLink.Folder? {
+        while (true) {
+            val mine = CompletableDeferred<DriveLink.Folder?>()
+            val existing = cache.folders.putIfAbsent(folderId, mine)
+            if (existing == null) {
+                try {
+                    val link = cache.permits.withPermit {
+                        getDecryptedDriveLink(folderId.userId, folderId, failOnDecryptionError = false)
+                            .toResult()
+                            .getOrNull()
+                    }
+                    mine.complete(link)
+                    return link
+                } catch (e: Throwable) {
+                    cache.folders.remove(folderId, mine)
+                    mine.cancel()
+                    throw e
+                }
             }
-            mine.complete(link)
-            link
+            try {
+                return existing.await()
+            } catch (e: CancellationException) {
+                // Either we were cancelled, or the reader was: in the second case read it ourselves
+                currentCoroutineContext().ensureActive()
+                cache.folders.remove(folderId, existing)
+            }
         }
     }
 
