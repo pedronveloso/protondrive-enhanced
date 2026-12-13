@@ -65,6 +65,7 @@ class SearchIndexer @Inject constructor(
         val key = keyProvider.get(userId) ?: run {
             // Entries written with a key that is gone cannot be read any more: start again
             db.searchIndexEntryDao.deleteAll(userId)
+            db.searchEmbeddingDao.deleteAll(userId)
             keyProvider.getOrCreate(userId)
         }
         var written = 0

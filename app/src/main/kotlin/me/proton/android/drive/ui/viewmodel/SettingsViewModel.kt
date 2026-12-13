@@ -75,6 +75,7 @@ import me.proton.core.drive.feature.flag.domain.entity.FeatureFlagId.Companion.d
 import me.proton.core.drive.feature.flag.domain.extension.on
 import me.proton.core.drive.search.domain.usecase.SearchSettings
 import me.proton.core.drive.search.domain.usecase.SetSmartSearch
+import me.proton.core.drive.search.domain.usecase.SmartSearchIndex
 import me.proton.core.drive.search.domain.usecase.SmartSearchModel
 import me.proton.core.drive.settings.presentation.state.SearchSettingsViewState
 import me.proton.core.drive.settings.presentation.state.SmartSearchSettingsViewState
@@ -103,6 +104,7 @@ class SettingsViewModel @Inject constructor(
     isPhotosEnabled: IsPhotosEnabled,
     private val searchSettings: SearchSettings,
     private val smartSearchModel: SmartSearchModel,
+    private val smartSearchIndex: SmartSearchIndex,
     private val setSmartSearch: SetSmartSearch,
 ) : ViewModel(), UserViewModel by UserViewModel(savedStateHandle) {
 
@@ -210,13 +212,15 @@ class SettingsViewModel @Inject constructor(
     private val smartSearchViewState: Flow<SmartSearchSettingsViewState?> = combine(
         searchSettings.smartSearchEnabled(userId),
         smartSearchModel.state,
-    ) { enabled, state ->
+        smartSearchIndex.progress(userId),
+    ) { enabled, state, progress ->
         smartSearchModel.supportedBackends.firstOrNull()?.let { supported ->
             SmartSearchSettingsViewState(
                 enabled = enabled,
                 state = state,
                 supported = supported,
                 downloadSizeBytes = smartSearchModel.downloadSizeBytes,
+                progress = progress.takeUnless { it.isComplete },
             )
         }
     }

@@ -21,6 +21,7 @@ package me.proton.android.drive.db
 import me.proton.core.drive.search.data.db.SearchDatabase
 import me.proton.core.drive.search.data.db.entity.SearchCrawlFolderEntity
 import me.proton.core.drive.search.data.db.entity.SearchDownloadedLinkEntity
+import me.proton.core.drive.search.data.db.entity.SearchEmbeddingEntity
 import me.proton.core.drive.search.data.db.entity.SearchIndexEntryEntity
 import me.proton.core.drive.search.data.db.entity.SearchKeyEntity
 import android.app.ActivityManager
@@ -350,6 +351,7 @@ import me.proton.core.notification.data.local.db.NotificationDatabase as CoreNot
         SearchCrawlFolderEntity::class,
         SearchDownloadedLinkEntity::class,
         SearchKeyEntity::class,
+        SearchEmbeddingEntity::class,
         // Document scanner
         ScanResultInfoEntity::class,
         ScanResultDocumentEntity::class,
@@ -458,7 +460,7 @@ abstract class DriveDatabase :
     DocumentScannerDatabase {
 
     companion object {
-        const val VERSION = 114
+        const val VERSION = 115
 
         private val migrations = listOf(
             DriveDatabaseMigrations.MIGRATION_1_2,
@@ -574,6 +576,7 @@ abstract class DriveDatabase :
             DriveDatabaseMigrations.MIGRATION_111_112,
             DriveDatabaseMigrations.MIGRATION_112_113,
             DriveDatabaseMigrations.MIGRATION_113_114,
+            DriveDatabaseMigrations.MIGRATION_114_115,
         )
 
         fun buildDatabase(context: Context): DriveDatabase =

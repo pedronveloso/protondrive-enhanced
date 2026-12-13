@@ -30,7 +30,8 @@ class ApplySearchIndexingStateTest {
     private val userId = UserId("user")
     private val manager = mockk<SearchIndexingManager>(relaxed = true)
     private val model = mockk<SmartSearchModel>(relaxed = true)
-    private val apply = ApplySearchIndexingState(manager, model)
+    private val index = mockk<SmartSearchIndex>(relaxed = true)
+    private val apply = ApplySearchIndexingState(manager, model, index)
 
     @Test
     fun startsWhenTheFlagAndTheSettingAreOn() = runTest {
@@ -107,6 +108,7 @@ class ApplySearchIndexingStateTest {
     fun givesUpTheModelWhenSearchIsTurnedOff() = runTest {
         apply(userId, flagOn = true, enabled = false, wifiOnly = false, previousWifiOnly = false, smartEnabled = true)
 
+        coVerify(exactly = 1) { index.remove(userId) }
         coVerify(exactly = 1) { model.release(userId) }
     }
 }

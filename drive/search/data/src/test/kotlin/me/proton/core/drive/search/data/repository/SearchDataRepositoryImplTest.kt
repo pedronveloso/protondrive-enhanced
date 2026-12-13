@@ -230,6 +230,7 @@ class SearchDataRepositoryImplTest {
             "SearchIndexEntryEntity",
             "SearchCrawlFolderEntity",
             "SearchDownloadedLinkEntity",
+            "SearchEmbeddingEntity",
         )
         val blocking = setOf(
             "LinkOfflineEntity",

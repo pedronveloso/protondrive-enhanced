@@ -25,6 +25,7 @@ import javax.inject.Inject
 class ApplySearchIndexingState @Inject constructor(
     private val manager: SearchIndexingManager,
     private val smartSearchModel: SmartSearchModel,
+    private val smartSearchIndex: SmartSearchIndex,
 ) {
     /**
      * @param flagOn the feature flag, null while it is not known
@@ -49,9 +50,11 @@ class ApplySearchIndexingState @Inject constructor(
                 if (smartEnabled) {
                     // Installing again replaces a queued download, for it to wait for the right network
                     if (networkChanged) smartSearchModel.install(userId) else smartSearchModel.ensureInstalled(userId)
+                    smartSearchIndex.update(userId)
                 }
             }
             SearchIndexingAction.DISABLE -> {
+                smartSearchIndex.remove(userId)
                 manager.disable(userId)
                 smartSearchModel.release(userId)
             }

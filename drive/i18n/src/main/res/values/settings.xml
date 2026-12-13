@@ -59,6 +59,12 @@
     -->
     <string name="settings_smart_search_downloading">Downloading the model: %1$s of %2$s</string>
     <string name="settings_smart_search_checking">Checking the model on this phone…</string>
+    <!--
+        Variable %1$d is the quantity of names the model has read, %2$d of all names
+        example
+            "Preparing smart search: 1200 of 5000 names"
+    -->
+    <string name="settings_smart_search_progress">Preparing smart search: %1$d of %2$d names</string>
     <string name="settings_smart_search_failed_download">The model could not be downloaded. Tap to try again.</string>
     <string name="settings_smart_search_failed_storage">Not enough free space for the model. Free some space, then tap to try again.</string>
     <string name="settings_smart_search_failed_unsupported">The model does not run on this phone. Tap to try again.</string>

@@ -140,6 +140,15 @@ private fun SmartSearchStatus(
                 }
             )
         }
+        val progress = viewState.progress.takeIf { state is SmartSearchModelState.Ready }
+        progress?.let {
+            Text(
+                modifier = Modifier.padding(top = ProtonDimens.ExtraSmallSpacing),
+                text = stringResource(I18N.string.settings_smart_search_progress, progress.ready, progress.total),
+                color = ProtonTheme.colors.textHint,
+                style = ProtonTheme.typography.body2Regular,
+            )
+        }
         message?.let {
             Text(
                 modifier = Modifier.padding(top = ProtonDimens.ExtraSmallSpacing),

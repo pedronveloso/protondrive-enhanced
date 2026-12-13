@@ -25,9 +25,17 @@ import javax.inject.Inject
 class SetSmartSearch @Inject constructor(
     private val settings: SearchSettings,
     private val model: SmartSearchModel,
+    private val index: SmartSearchIndex,
 ) {
     suspend operator fun invoke(userId: UserId, enabled: Boolean) {
         settings.setSmartSearchEnabled(userId, enabled)
-        if (enabled) model.install(userId) else model.release(userId)
+        if (enabled) {
+            model.install(userId)
+            // With the model already there, no download will queue the names
+            index.update(userId)
+        } else {
+            index.remove(userId)
+            model.release(userId)
+        }
     }
 }

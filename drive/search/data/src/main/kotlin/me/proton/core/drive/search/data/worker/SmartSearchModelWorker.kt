@@ -33,6 +33,7 @@ import me.proton.core.drive.base.domain.log.LogTag
 import me.proton.core.drive.base.domain.util.coRunCatching
 import me.proton.core.drive.search.data.download.ModelInstaller
 import me.proton.core.drive.search.domain.entity.SmartSearchModelState
+import me.proton.core.drive.search.domain.usecase.SmartSearchIndex
 import me.proton.core.drive.worker.data.usecase.TransferDataNotifier
 import me.proton.core.presentation.app.AppLifecycleProvider
 import me.proton.core.util.kotlin.CoreLogger
@@ -43,6 +44,7 @@ class SmartSearchModelWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted workerParams: WorkerParameters,
     private val installer: ModelInstaller,
+    private val index: SmartSearchIndex,
     private val transferDataNotifier: TransferDataNotifier,
     private val appLifecycleProvider: AppLifecycleProvider,
 ) : CoroutineWorker(appContext, workerParams) {
@@ -68,7 +70,10 @@ class SmartSearchModelWorker @AssistedInject constructor(
             }
         }
         return when (result) {
-            is ModelInstaller.Result.Ready -> Result.success()
+            is ModelInstaller.Result.Ready -> {
+                index.update(userId)
+                Result.success()
+            }
             is ModelInstaller.Result.Failed ->
                 if (result.retryable && runAttemptCount < MAX_ATTEMPTS) {
                     Result.retry()
