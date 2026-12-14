@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -56,7 +55,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 import me.proton.android.drive.extension.ensureNavGraphSet
 import me.proton.android.drive.extension.folderCreatedHandler
 import me.proton.android.drive.extension.get
@@ -128,6 +126,7 @@ import me.proton.android.drive.ui.screen.PickerPhotosScreen
 import me.proton.android.drive.ui.screen.PreviewScreen
 import me.proton.android.drive.ui.screen.ScanDocumentNameScreen
 import me.proton.android.drive.ui.screen.ScanDocumentScreen
+import me.proton.android.drive.ui.screen.SearchFolderScreen
 import me.proton.android.drive.ui.screen.SearchScreen
 import me.proton.android.drive.ui.screen.SettingsScreen
 import me.proton.android.drive.ui.screen.SigningOutScreen
@@ -360,7 +359,8 @@ fun AppNavGraph(
         addConfirmEmptyTrashDialog(navController)
         addConfirmRemoveAllOfflineDialog(navController)
         addTrash(navController)
-        addSearch(navController, homeNavController)
+        addSearch(navController)
+        addSearchFolder(navController)
         addOffline(navController)
         addPagerPreview(navController)
         addSettings(navController)
@@ -1457,10 +1457,7 @@ fun NavGraphBuilder.addTrash(navController: NavHostController) = composable(
     )
 }
 
-fun NavGraphBuilder.addSearch(
-    navController: NavHostController,
-    homeNavController: NavHostController,
-) = composable(
+fun NavGraphBuilder.addSearch(navController: NavHostController) = composable(
     route = Screen.Search.route,
     arguments = listOf(
         navArgument(Screen.Search.USER_ID) { type = NavType.StringType },
@@ -1470,21 +1467,73 @@ fun NavGraphBuilder.addSearch(
     SearchScreen(
         navigateBack = { navController.popBackStack(route = Screen.Search.route, inclusive = true) },
         navigateToFiles = { folderId, folderName ->
-            // The folder opens in the home screen under this one. A second home screen cannot be stacked
-            // on it: both would use homeNavController, which crashes
-            val homeScope = navController.previousBackStackEntry?.lifecycleScope
-            navController.popBackStack(route = Screen.Search.route, inclusive = true)
-            // Without a folder it is the top of My files, which is where search was opened from
-            if (folderId != null) {
-                homeScope?.launch {
-                    // After the process was recreated, the home graph is only set once home shows again
-                    homeNavController.ensureNavGraphSet().navigate(Screen.Files(userId, folderId, folderName))
-                }
-            }
+            navController.navigate(Screen.SearchFolder(userId, folderId, folderName))
         },
         navigateToPreview = { fileId ->
             navController.navigate(Screen.PagerPreview(PagerType.SINGLE, userId, fileId))
         },
+    )
+}
+
+@ExperimentalCoroutinesApi
+@ExperimentalAnimationApi
+fun NavGraphBuilder.addSearchFolder(navController: NavHostController) = composable(
+    route = Screen.SearchFolder.route,
+    arguments = listOf(
+        navArgument(Screen.Files.USER_ID) { type = NavType.StringType },
+        navArgument(Screen.Files.SHARE_ID) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        },
+        navArgument(Screen.Files.FOLDER_ID) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        },
+        navArgument(Screen.Files.FOLDER_NAME) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        },
+        navArgument(Screen.SearchFolder.WITHOUT_HOME) {
+            type = NavType.BoolType
+            defaultValue = true
+        },
+    ),
+) { navBackStackEntry ->
+    val userId = UserId(navBackStackEntry.require(Screen.Files.USER_ID))
+    val folderId = navBackStackEntry.get<String>(Screen.Files.SHARE_ID)?.let { shareId ->
+        navBackStackEntry.get<String>(Screen.Files.FOLDER_ID)?.let { folderId ->
+            FolderId(ShareId(userId, shareId), folderId)
+        }
+    }
+    SearchFolderScreen(
+        navigateToFiles = { childId, childName ->
+            navController.navigate(Screen.SearchFolder(userId, childId, childName))
+        },
+        navigateToPreview = { fileId ->
+            navController.navigate(Screen.PagerPreview(PagerType.FOLDER, userId, fileId))
+        },
+        navigateToSortingDialog = { sorting ->
+            navController.navigate(Screen.Sorting(userId, folderId, sorting.by, sorting.direction))
+        },
+        navigateToFileOrFolderOptions = { linkId ->
+            navController.navigate(Screen.FileOrFolderOptions(userId, linkId))
+        },
+        navigateToMultipleFileOrFolderOptions = { selectionId ->
+            navController.navigate(Screen.MultipleFileOrFolderOptions(userId, selectionId))
+        },
+        navigateToParentFolderOptions = { parentId ->
+            navController.navigate(Screen.ParentFolderOptions(userId, parentId))
+        },
+        navigateToBlackFriday2026Promo = {
+            navController.navigate(Screen.Promo.BlackFriday2026(userId))
+        },
+        navigateToUpsellPromo = {
+            navController.navigate(Screen.Promo.Upsell(userId))
+        },
+        navigateBack = { navController.popBackStack() },
     )
 }
 

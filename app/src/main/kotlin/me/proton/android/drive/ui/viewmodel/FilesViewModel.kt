@@ -232,6 +232,9 @@ class FilesViewModel @Inject constructor(
     val sorting: Flow<Sorting> = getSorting(userId).shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
     val isRootFolder: Boolean = folderId == null || folderId.id.isEmpty()
+    /** The top folder as a home tab shows it: with the side menu rather than a way back. */
+    private val isHomeRoot: Boolean =
+        isRootFolder && savedStateHandle.get<Boolean>(Screen.SearchFolder.WITHOUT_HOME) != true
     private val listContentState = MutableStateFlow<ListContentState>(ListContentState.Loading)
     private val listContentAppendingState = MutableStateFlow<ListContentAppendingState>(ListContentAppendingState.Idle)
     private val _listEffect = MutableSharedFlow<ListEffect>()
@@ -272,17 +275,17 @@ class FilesViewModel @Inject constructor(
         title = savedStateHandle[Screen.Files.FOLDER_NAME],
         titleResId = I18N.string.title_my_files,
         sorting = Sorting.DEFAULT,
-        navigationIconResId = if (isRootFolder && selected.value.isEmpty()) {
+        navigationIconResId = if (isHomeRoot && selected.value.isEmpty()) {
             CorePresentation.drawable.ic_proton_hamburger
         } else {
             CorePresentation.drawable.ic_arrow_back
         },
-        navigationContentDescription = if (isRootFolder && selected.value.isEmpty()) {
+        navigationContentDescription = if (isHomeRoot && selected.value.isEmpty()) {
             appContext.getString(I18N.string.common_open_side_menu_action)
         } else {
             appContext.getString(I18N.string.common_back_action)
         },
-        drawerGesturesEnabled = isRootFolder,
+        drawerGesturesEnabled = isHomeRoot,
         listContentState = listContentState.value,
         listContentAppendingState = listContentAppendingState.value,
         getUploadProgress = ::getUploadProgressFlow,
@@ -313,8 +316,8 @@ class FilesViewModel @Inject constructor(
             val permissions = driveLink?.sharePermissions ?: Permissions.owner
             topBarActions.value = if (permissions.canWrite) {
                 setOfNotNull(
-                    searchAction.takeIf { searchAvailable && isRootFolder },
-                    takeIf { ((user != null && user.isFree) || blackFriday2026Offer != null) && isRootFolder }
+                    searchAction.takeIf { searchAvailable && isHomeRoot },
+                    takeIf { ((user != null && user.isFree) || blackFriday2026Offer != null) && isHomeRoot }
                         ?.let {
                             getSubscriptionAction(isPromoAvailable = blackFriday2026Offer != null) {
                                 viewEvent?.onSubscription?.invoke()
@@ -330,7 +333,7 @@ class FilesViewModel @Inject constructor(
         } else {
             topBarActions.value = setOf(selectAllAction, selectedOptionsAction)
         }
-        val showHamburgerMenuIcon = isRootFolder && selected.isEmpty()
+        val showHamburgerMenuIcon = isHomeRoot && selected.isEmpty()
         initialViewState.copy(
             title = if (selected.isNotEmpty()) {
                 appContext.quantityString(
@@ -362,7 +365,7 @@ class FilesViewModel @Inject constructor(
             listContentAppendingState = appendingState,
             isGrid = layoutType == LayoutType.GRID,
             isRefreshEnabled = selected.isEmpty(),
-            drawerGesturesEnabled = isRootFolder && selected.isEmpty(),
+            drawerGesturesEnabled = isHomeRoot && selected.isEmpty(),
             notificationDotVisible = showHamburgerMenuIcon && notificationDotRequested
         )
     }
@@ -448,7 +451,7 @@ class FilesViewModel @Inject constructor(
         }
 
         override val onTopAppBarNavigation = onTopAppBarNavigation {
-            if (isRootFolder) {
+            if (isHomeRoot) {
                 viewModelScope.launch { _homeEffect.emit(HomeEffect.OpenDrawer) }
                 Unit
             } else {

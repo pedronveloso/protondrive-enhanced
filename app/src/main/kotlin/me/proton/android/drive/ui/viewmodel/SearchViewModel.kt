@@ -77,6 +77,9 @@ class SearchViewModel @Inject constructor(
     private val cache = LoadSearchResults.Cache()
     /** The query whose results are on the screen. */
     private var groupsFor: String? = null
+    /** The query whose results are all on the screen. */
+    private var completeFor: String? = null
+    private var resumed = false
     private val loadingResults = MutableStateFlow(false)
     private val openFailed = MutableStateFlow(false)
     private val status = searchIndexingManager.status(userId)
@@ -89,6 +92,7 @@ class SearchViewModel @Inject constructor(
         .transformLatest { (text, session) ->
             if (session == null || text.isBlank()) {
                 groupsFor = null
+                completeFor = null
                 emit(emptyList())
             } else {
                 // Results of an unrelated query must not stay while the new ones load; a longer or shorter
@@ -98,6 +102,10 @@ class SearchViewModel @Inject constructor(
                     emit(emptyList())
                 }
                 groupsFor = text
+                // The same words again: only the index or the model changed. The list is then replaced in one
+                // step, for the rows on the screen to stay where they are
+                val refresh = completeFor == text
+                if (!refresh) completeFor = null
                 loadingResults.value = true
                 // Not a child of this block: a new letter must not wait for a model that is still loading
                 val vector = viewModelScope.async { coRunCatching { smartSearchQuery.vector(userId, text) }.getOrNull() }
@@ -106,8 +114,12 @@ class SearchViewModel @Inject constructor(
                     val quick = withTimeoutOrNull(VECTOR_WAIT_MS) { vector.await() }
                     val path = { folderId: FolderId -> session.path(folderId.id) }
                     val found = withContext(Dispatchers.Default) { session.search(text, quick) }
-                    // Groups show up as they are read, the slowest ones last
-                    emitAll(loadSearchResults.stream(found, cache, path))
+                    if (refresh) {
+                        emit(loadSearchResults(found, cache, path))
+                    } else {
+                        // Groups show up as they are read, the slowest ones last
+                        emitAll(loadSearchResults.stream(found, cache, path))
+                    }
                     if (quick == null) {
                         vector.await()?.let { late ->
                             val ranked = withContext(Dispatchers.Default) { session.search(text, late) }
@@ -115,6 +127,7 @@ class SearchViewModel @Inject constructor(
                             emit(loadSearchResults(ranked, cache, path))
                         }
                     }
+                    completeFor = text
                 } finally {
                     vector.cancel()
                     loadingResults.value = false
@@ -161,6 +174,12 @@ class SearchViewModel @Inject constructor(
                 delay(REFRESH_DEBOUNCE_MS)
             }
             .launchIn(viewModelScope)
+    }
+
+    /** Coming back to the screen: names may have changed in a folder or file opened from the results. */
+    fun onResume() {
+        if (resumed) viewModelScope.launch { openIndex() }
+        resumed = true
     }
 
     fun onQueryChange(text: String) {

@@ -23,6 +23,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +34,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -64,6 +66,8 @@ class SearchViewModelTest {
     private val found = SearchGroup(folder = null, path = "", rows = emptyList())
     private var indexed = 0
     private var opened = 0
+    /** The real search returns a new session each time, which ranks the results again. */
+    private var freshSessions = false
     private val vectors = mutableListOf<SearchQueryVector?>()
     private var queryVector = CompletableDeferred<SearchQueryVector?>(value = null)
     private val backend = MutableStateFlow<ComputeBackend?>(null)
@@ -87,7 +91,10 @@ class SearchViewModelTest {
     }
     private val fileNameSearch = object : FileNameSearch {
         override suspend fun index(userId: UserId): Int = indexed++
-        override suspend fun open(userId: UserId): SearchSession = session.also { opened++ }
+        override suspend fun open(userId: UserId): SearchSession {
+            opened++
+            return if (freshSessions) object : SearchSession by session {} else session
+        }
     }
     private val manager = mockk<SearchIndexingManager> {
         coEvery { status(userId) } returns status
@@ -257,4 +264,32 @@ class SearchViewModelTest {
 
         assertEquals(before + 1, opened)
     }
+
+    @Test
+    fun comingBackReopensTheIndexAndReplacesTheListInOneStep() = runTest {
+        val reloaded = CompletableDeferred<Unit>()
+        val renamed = SearchGroup(folder = null, path = "renamed", rows = emptyList())
+        coEvery { loadSearchResults.invoke(any(), any(), any()) } coAnswers {
+            reloaded.complete(Unit)
+            listOf(renamed)
+        }
+        freshSessions = true
+        val viewModel = viewModel()
+        viewModel.viewState.first { !it.isLoading }
+        // The indexing status has the index opened once more shortly after: let that happen first
+        advanceTimeBy(5_000)
+        // The first time the screen shows, the index was just opened
+        viewModel.onResume()
+        viewModel.onQueryChange("Report")
+        viewModel.viewState.first { it.groups.isNotEmpty() }
+        val before = opened
+
+        viewModel.onResume()
+        reloaded.await()
+
+        assertEquals(before + 1, opened)
+        assertEquals(listOf(renamed), viewModel.viewState.first { it.groups == listOf(renamed) }.groups)
+        verify(exactly = 1) { loadSearchResults.stream(any(), any(), any()) }
+    }
 }
+
