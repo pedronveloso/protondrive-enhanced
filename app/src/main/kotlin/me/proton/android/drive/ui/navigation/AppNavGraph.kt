@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import me.proton.android.drive.extension.ensureNavGraphSet
 import me.proton.android.drive.extension.folderCreatedHandler
 import me.proton.android.drive.extension.get
@@ -358,7 +360,7 @@ fun AppNavGraph(
         addConfirmEmptyTrashDialog(navController)
         addConfirmRemoveAllOfflineDialog(navController)
         addTrash(navController)
-        addSearch(navController)
+        addSearch(navController, homeNavController)
         addOffline(navController)
         addPagerPreview(navController)
         addSettings(navController)
@@ -1455,7 +1457,10 @@ fun NavGraphBuilder.addTrash(navController: NavHostController) = composable(
     )
 }
 
-fun NavGraphBuilder.addSearch(navController: NavHostController) = composable(
+fun NavGraphBuilder.addSearch(
+    navController: NavHostController,
+    homeNavController: NavHostController,
+) = composable(
     route = Screen.Search.route,
     arguments = listOf(
         navArgument(Screen.Search.USER_ID) { type = NavType.StringType },
@@ -1465,7 +1470,17 @@ fun NavGraphBuilder.addSearch(navController: NavHostController) = composable(
     SearchScreen(
         navigateBack = { navController.popBackStack(route = Screen.Search.route, inclusive = true) },
         navigateToFiles = { folderId, folderName ->
-            navController.navigate(Screen.Files(userId, folderId, folderName))
+            // The folder opens in the home screen under this one. A second home screen cannot be stacked
+            // on it: both would use homeNavController, which crashes
+            val homeScope = navController.previousBackStackEntry?.lifecycleScope
+            navController.popBackStack(route = Screen.Search.route, inclusive = true)
+            // Without a folder it is the top of My files, which is where search was opened from
+            if (folderId != null) {
+                homeScope?.launch {
+                    // After the process was recreated, the home graph is only set once home shows again
+                    homeNavController.ensureNavGraphSet().navigate(Screen.Files(userId, folderId, folderName))
+                }
+            }
         },
         navigateToPreview = { fileId ->
             navController.navigate(Screen.PagerPreview(PagerType.SINGLE, userId, fileId))
