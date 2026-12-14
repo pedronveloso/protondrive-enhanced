@@ -72,9 +72,9 @@ abstract class SearchEmbeddingDao : BaseDao<SearchEmbeddingEntity>() {
         LEFT JOIN SearchEmbeddingEntity v
             ON v.user_id = e.user_id AND v.share_id = e.share_id AND v.link_id = e.link_id
             AND v.fingerprint = :space || '|' || e.fingerprint
-        WHERE e.user_id = :userId AND e.name_blob IS NOT NULL
+        WHERE e.user_id = :userId AND e.share_id = :shareId AND e.name_blob IS NOT NULL
     """)
-    abstract fun observeCounts(userId: UserId, space: String): Flow<EmbeddingCounts>
+    abstract fun observeCounts(userId: UserId, shareId: String, space: String): Flow<EmbeddingCounts>
 
     @Query("DELETE FROM SearchEmbeddingEntity WHERE user_id = :userId")
     abstract suspend fun deleteAll(userId: UserId)

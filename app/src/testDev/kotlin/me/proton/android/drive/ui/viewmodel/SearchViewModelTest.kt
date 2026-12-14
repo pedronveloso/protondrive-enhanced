@@ -24,18 +24,20 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import me.proton.android.drive.ui.viewstate.SearchGroup
@@ -243,6 +245,51 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun aTimedOutVectorFinishesAnEmptySearch() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val nameSearchFinished = CompletableDeferred<Unit>()
+        every { loadSearchResults.stream(any(), any(), any()) } returns flow {
+            emit(emptyList())
+            nameSearchFinished.complete(Unit)
+        }
+        queryVector = CompletableDeferred()
+        val viewModel = viewModel()
+        viewModel.viewState.first { !it.isLoading }
+
+        viewModel.onQueryChange("Report")
+        nameSearchFinished.await()
+        runCurrent()
+        assertTrue(viewModel.viewState.value.isLoading)
+        advanceTimeBy(4_999)
+        assertTrue(viewModel.viewState.value.isLoading)
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertFalse(viewModel.viewState.value.isLoading)
+        assertTrue(viewModel.viewState.value.groups.isEmpty())
+        assertEquals(listOf<SearchQueryVector?>(null), vectors)
+    }
+
+    @Test
+    fun changingTheQueryCancelsTheLateRerankBeforeTheDebounceEnds() = runTest {
+        queryVector = CompletableDeferred()
+        val viewModel = viewModel()
+        viewModel.viewState.first { !it.isLoading }
+        viewModel.onQueryChange("Report")
+        viewModel.viewState.first { it.groups.isNotEmpty() }
+
+        val oldVector = queryVector
+        viewModel.onQueryChange("Holiday")
+        oldVector.complete(SearchQueryVector(floatArrayOf(1f), "old query", 0f, 1f))
+        queryVector = CompletableDeferred(value = null)
+        advanceTimeBy(151)
+        viewModel.viewState.first { it.query == "Holiday" && it.groups.isNotEmpty() && searched.last() == "Holiday" }
+
+        assertEquals(listOf("Report", "Holiday"), searched)
+        assertEquals(listOf(null, null), vectors)
+    }
+
+    @Test
     fun theHardwareOfSmartSearchIsShown() = runTest {
         val viewModel = viewModel()
         viewModel.viewState.first { !it.isLoading }
@@ -263,6 +310,37 @@ class SearchViewModelTest {
         readyCount.value = 10
 
         assertEquals(before + 1, opened)
+    }
+
+    @Test
+    fun embeddingUpdatesRefreshImmediatelyAndOnceMoreWithTheLatestResults() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        freshSessions = true
+        val final = SearchGroup(folder = null, path = "final", rows = emptyList())
+        fun results() = if (readyCount.value == 30L) listOf(final) else listOf(found)
+        every { loadSearchResults.stream(any(), any(), any()) } answers { flowOf(results()) }
+        coEvery { loadSearchResults.invoke(any(), any(), any()) } coAnswers { results() }
+        val viewModel = viewModel()
+        viewModel.viewState.first { !it.isLoading }
+        advanceTimeBy(5_000)
+        viewModel.onQueryChange("Report")
+        viewModel.viewState.first { it.groups.isNotEmpty() }
+        val before = opened
+
+        readyCount.value = 10
+        runCurrent()
+        assertEquals(before + 1, opened)
+        advanceTimeBy(2_000)
+        readyCount.value = 20
+        advanceTimeBy(2_000)
+        readyCount.value = 30
+        advanceTimeBy(5_999)
+        assertEquals(before + 1, opened)
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(before + 2, opened)
+        assertEquals(listOf(final), viewModel.viewState.first { it.groups == listOf(final) }.groups)
     }
 
     @Test

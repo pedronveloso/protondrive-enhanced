@@ -28,8 +28,8 @@ interface SmartSearchModel {
     /** What this phone can run the model on, best first. Empty where smart search is not offered. */
     val supportedBackends: List<ComputeBackend>
 
-    /** What [install] downloads on a phone that has nothing yet. */
-    val downloadSizeBytes: Long
+    /** Estimated bytes [install] may download with fallback, or zero when it can reuse the model. */
+    suspend fun estimatedDownloadSizeBytes(): Long
 
     val state: Flow<SmartSearchModelState>
 
@@ -38,6 +38,9 @@ interface SmartSearchModel {
 
     /** Does what [install] does if the model is missing, but leaves a failure for the user to retry. */
     suspend fun ensureInstalled(userId: UserId)
+
+    /** Replaces a queued download when [userId] changes the Wi-Fi setting. */
+    suspend fun updateDownloadConstraints(userId: UserId)
 
     /** [userId] no longer needs the model: it is deleted once no account does. */
     suspend fun release(userId: UserId)

@@ -22,26 +22,27 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -57,7 +58,6 @@ import me.proton.core.drive.search.domain.entity.SearchSession
 import me.proton.core.drive.search.domain.usecase.FileNameSearch
 import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
 import me.proton.core.drive.search.domain.usecase.SmartSearchQuery
-import javax.inject.Inject
 
 /** Never logs or keeps the query anywhere but in memory and the saved state of this screen. */
 @HiltViewModel
@@ -86,10 +86,12 @@ class SearchViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val groups: StateFlow<List<SearchGroup>> = combine(
-        query.debounce(QUERY_DEBOUNCE_MS).distinctUntilChanged(),
+        query,
+        query.debounce(QUERY_DEBOUNCE_MS),
         session,
-    ) { text, session -> text to session }
-        .transformLatest { (text, session) ->
+    ) { text, debouncedText, session -> Triple(text, debouncedText, session) }
+        .transformLatest { (text, debouncedText, session) ->
+            if (text != debouncedText) return@transformLatest
             if (session == null || text.isBlank()) {
                 groupsFor = null
                 completeFor = null
@@ -121,10 +123,12 @@ class SearchViewModel @Inject constructor(
                         emitAll(loadSearchResults.stream(found, cache, path))
                     }
                     if (quick == null) {
-                        vector.await()?.let { late ->
+                        val late = withTimeoutOrNull(LATE_VECTOR_WAIT_MS) { vector.await() }
+                        if (late != null && query.value == text) {
                             val ranked = withContext(Dispatchers.Default) { session.search(text, late) }
                             // All at once: the rows are already there
-                            emit(loadSearchResults(ranked, cache, path))
+                            val results = loadSearchResults(ranked, cache, path)
+                            if (query.value == text) emit(results)
                         }
                     }
                     completeFor = text
@@ -164,14 +168,14 @@ class SearchViewModel @Inject constructor(
             .debounce(REFRESH_DEBOUNCE_MS)
             .onEach { openIndex() }
             .launchIn(viewModelScope)
-        // So do names the model has read since. It reads many a second, so this is not after each one
+        // Refresh on the first embedding update, then keep the latest pending count during the cooldown.
         smartSearchQuery.readyCount(userId)
             .distinctUntilChanged()
             .drop(1)
             .conflate()
             .onEach {
                 loadSession()
-                delay(REFRESH_DEBOUNCE_MS)
+                delay(EMBEDDING_REFRESH_INTERVAL_MS)
             }
             .launchIn(viewModelScope)
     }
@@ -205,6 +209,8 @@ class SearchViewModel @Inject constructor(
         const val KEY_QUERY = "query"
         const val QUERY_DEBOUNCE_MS = 150L
         const val REFRESH_DEBOUNCE_MS = 2_000L
+        const val EMBEDDING_REFRESH_INTERVAL_MS = 10_000L
         const val VECTOR_WAIT_MS = 300L
+        const val LATE_VECTOR_WAIT_MS = 5_000L
     }
 }

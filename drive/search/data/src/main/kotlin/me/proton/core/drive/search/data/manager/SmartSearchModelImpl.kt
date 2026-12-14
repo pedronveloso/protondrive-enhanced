@@ -26,10 +26,11 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.await
 import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -39,8 +40,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.base.data.workmanager.addTags
 import me.proton.core.drive.search.data.embedding.EmbeddingEngineHolder
@@ -56,8 +58,6 @@ import me.proton.core.drive.search.domain.usecase.SmartSearchModel
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 @Singleton
 class SmartSearchModelImpl @Inject constructor(
@@ -71,15 +71,24 @@ class SmartSearchModelImpl @Inject constructor(
 ) : SmartSearchModel {
 
     private val workManager get() = WorkManager.getInstance(appContext)
+    private val installationMutex = Mutex()
 
     /** Bumped for changes that no work reports */
     private val changes = MutableStateFlow(0)
 
     override val supportedBackends: List<ComputeBackend> get() = catalog.supportedBackends
 
-    override val downloadSizeBytes: Long
-        get() = (supportedBackends.firstOrNull { backend -> !preferences.hasFailed(backend) }
-            ?: supportedBackends.firstOrNull())
+    override suspend fun estimatedDownloadSizeBytes(): Long = withContext(Dispatchers.IO) {
+        if (engine.readyBackend() != null) return@withContext 0L
+        installableBackends().map(catalog::file).distinct().sumOf { file -> file.sizeBytes }
+    }
+
+    private fun installableBackends(): List<ComputeBackend> = supportedBackends
+        .filterNot(preferences::hasFailed)
+        .ifEmpty { supportedBackends }
+
+    private val currentDownloadSizeBytes: Long
+        get() = installableBackends().firstOrNull()
             ?.let { backend -> catalog.file(backend).sizeBytes }
             ?: 0L
 
@@ -98,7 +107,7 @@ class SmartSearchModelImpl @Inject constructor(
             } else {
                 SmartSearchModelState.Downloading(
                     downloadedBytes = getLong(SmartSearchModelWorker.KEY_BYTES, 0L),
-                    totalBytes = getLong(SmartSearchModelWorker.KEY_TOTAL, downloadSizeBytes),
+                    totalBytes = getLong(SmartSearchModelWorker.KEY_TOTAL, currentDownloadSizeBytes),
                 )
             }
         }
@@ -116,8 +125,8 @@ class SmartSearchModelImpl @Inject constructor(
         )
     }
 
-    override suspend fun install(userId: UserId) {
-        if (supportedBackends.isEmpty()) return
+    override suspend fun install(userId: UserId) = updateInstallation {
+        if (supportedBackends.isEmpty()) return@updateInstallation
         preferences.addUser(userId.id)
         // Asked for again after everything failed: give each backend another chance
         if (supportedBackends.all { backend -> preferences.hasFailed(backend) }) preferences.reset()
@@ -127,38 +136,50 @@ class SmartSearchModelImpl @Inject constructor(
         changes.update { it + 1 }
     }
 
-    override suspend fun ensureInstalled(userId: UserId) {
-        if (supportedBackends.isEmpty()) return
+    override suspend fun ensureInstalled(userId: UserId) = updateInstallation {
+        if (supportedBackends.isEmpty()) return@updateInstallation
         preferences.addUser(userId.id)
-        if (engine.readyBackend() != null) return
+        if (engine.readyBackend() != null) return@updateInstallation
         val works = works()
-        if (works.any { work -> !work.state.isFinished || work.state == WorkInfo.State.FAILED }) return
+        if (works.any { work -> !work.state.isFinished || work.state == WorkInfo.State.FAILED }) return@updateInstallation
         enqueue(userId)
     }
 
-    override suspend fun release(userId: UserId) {
+    override suspend fun updateDownloadConstraints(userId: UserId) = updateInstallation {
+        if (userId.id !in preferences.users) return@updateInstallation
+        val queued = works().lastOrNull { !it.state.isFinished }
+        if (queued?.state != WorkInfo.State.ENQUEUED) return@updateInstallation
+        val network = downloadNetwork(userId)
+        if (queued.constraints.requiredNetworkType != network) enqueue(userId, network)
+    }
+
+    override suspend fun release(userId: UserId) = updateInstallation {
         preferences.removeUser(userId.id)
-        if (preferences.users.isNotEmpty()) return
-        workManager.cancelUniqueWork(UNIQUE_NAME)
-        // Cancelling is asynchronous: wait, so that a run still going does not write after the files are gone
-        withTimeoutOrNull(STOP_TIMEOUT) {
-            while (works().any { work -> work.state == WorkInfo.State.RUNNING }) delay(STOP_POLL)
-        }
+        if (preferences.users.isNotEmpty()) return@updateInstallation
+        workManager.cancelUniqueWork(UNIQUE_NAME).await()
         engine.release()
-        withContext(Dispatchers.IO) {
-            store.deleteAll()
-            factory.clearCache()
-        }
+        store.deleteAll()
+        factory.clearCache()
         preferences.reset()
         changes.update { it + 1 }
     }
 
-    private suspend fun works(): List<WorkInfo> = withContext(Dispatchers.IO) {
-        workManager.getWorkInfosForUniqueWork(UNIQUE_NAME).get()
+    private suspend fun updateInstallation(action: suspend () -> Unit) = withContext(Dispatchers.IO) {
+        installationMutex.withLock {
+            // Once bookkeeping starts, record the corresponding work change even if the caller leaves.
+            withContext(NonCancellable) { action() }
+        }
     }
 
-    private suspend fun enqueue(userId: UserId) {
-        val wifiOnly = settings.wifiOnly(userId).first()
+    private fun works(): List<WorkInfo> =
+        workManager.getWorkInfosForUniqueWork(UNIQUE_NAME).get()
+
+    private suspend fun downloadNetwork(userId: UserId): NetworkType =
+        if (settings.wifiOnly(userId).first()) NetworkType.UNMETERED else NetworkType.CONNECTED
+
+    private suspend fun enqueue(userId: UserId) = enqueue(userId, downloadNetwork(userId))
+
+    private suspend fun enqueue(userId: UserId, network: NetworkType) {
         workManager.enqueueUniqueWork(
             UNIQUE_NAME,
             // A queued run is replaced for its network constraint to be current: the download resumes
@@ -166,21 +187,19 @@ class SmartSearchModelImpl @Inject constructor(
             OneTimeWorkRequest.Builder(SmartSearchModelWorker::class.java)
                 .setConstraints(
                     Constraints.Builder()
-                        .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                        .setRequiredNetworkType(network)
                         .build()
                 )
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .setInputData(workDataOf(SmartSearchModelWorker.KEY_USER_ID to userId.id))
                 .addTags(listOf(userId.id, TAG))
                 .build()
-        )
+        ).await()
     }
 
     companion object {
         const val UNIQUE_NAME = "smart_search_model"
         const val TAG = "smart_search"
         private const val BACKOFF_SECONDS = 30L
-        private val STOP_TIMEOUT = 10.seconds
-        private val STOP_POLL = 200.milliseconds
     }
 }

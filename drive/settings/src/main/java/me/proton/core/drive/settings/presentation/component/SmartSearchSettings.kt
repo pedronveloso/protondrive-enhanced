@@ -60,7 +60,7 @@ internal fun SmartSearchSettings(
     var showConfirmation by rememberSaveable { mutableStateOf(false) }
     if (showConfirmation) {
         SmartSearchDialog(
-            downloadSizeBytes = viewState.downloadSizeBytes,
+            estimatedDownloadSizeBytes = viewState.estimatedDownloadSizeBytes,
             wifiOnly = wifiOnly,
             onDismiss = { showConfirmation = false },
             onConfirm = {
@@ -74,7 +74,7 @@ internal fun SmartSearchSettings(
             name = stringResource(id = I18N.string.settings_smart_search_title),
             hint = stringResource(id = I18N.string.settings_smart_search_hint),
             value = viewState.enabled,
-            // Turning it on downloads a large file: say so first
+            // Confirm before enabling a feature that may download a large model.
             onToggle = { enabled -> if (enabled) showConfirmation = true else onEnabled(false) },
         )
         SmartSearchStatus(viewState = viewState, wifiOnly = wifiOnly, onRetry = onRetry)
@@ -187,20 +187,25 @@ private fun ComputeBadge(text: String) {
 
 @Composable
 private fun SmartSearchDialog(
-    downloadSizeBytes: Long,
+    estimatedDownloadSizeBytes: Long,
     wifiOnly: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val size = Formatter.formatShortFileSize(LocalContext.current, downloadSizeBytes)
-    val message = stringResource(I18N.string.settings_smart_search_dialog_message, size)
+    val needsDownload = estimatedDownloadSizeBytes > 0
+    val message = if (needsDownload) {
+        val size = Formatter.formatShortFileSize(LocalContext.current, estimatedDownloadSizeBytes)
+        stringResource(I18N.string.settings_smart_search_dialog_message, size)
+    } else {
+        stringResource(I18N.string.settings_smart_search_dialog_reuse)
+    }
     val mobileData = stringResource(id = I18N.string.settings_smart_search_dialog_mobile_data)
     ProtonAlertDialog(
         onDismissRequest = onDismiss,
         titleResId = I18N.string.settings_smart_search_dialog_title,
         text = {
             Text(
-                text = if (wifiOnly) message else "$message\n\n$mobileData",
+                text = if (needsDownload && !wifiOnly) "$message\n\n$mobileData" else message,
                 color = ProtonTheme.colors.textNorm,
                 style = ProtonTheme.typography.body2Regular,
             )
@@ -208,7 +213,10 @@ private fun SmartSearchDialog(
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(
-                    text = stringResource(id = I18N.string.settings_smart_search_dialog_confirm),
+                    text = stringResource(
+                        id = if (needsDownload) I18N.string.settings_smart_search_dialog_confirm
+                        else I18N.string.settings_smart_search_dialog_enable
+                    ),
                     color = ProtonTheme.colors.textAccent,
                 )
             }

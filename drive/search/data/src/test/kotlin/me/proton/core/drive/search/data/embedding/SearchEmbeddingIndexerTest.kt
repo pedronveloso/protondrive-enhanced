@@ -20,21 +20,35 @@ package me.proton.core.drive.search.data.embedding
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import io.mockk.every
+import io.mockk.mockk
+import java.io.RandomAccessFile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import me.proton.core.domain.arch.DataResult
+import me.proton.core.drive.base.domain.extension.asSuccess
 import me.proton.core.drive.db.test.DriveDatabaseRule
 import me.proton.core.drive.db.test.NullableLinkEntity
+import me.proton.core.drive.db.test.folder
 import me.proton.core.drive.db.test.mainShareId
 import me.proton.core.drive.db.test.myFiles
+import me.proton.core.drive.db.test.standardShareByMe
 import me.proton.core.drive.db.test.userId
 import me.proton.core.drive.search.data.crypto.SearchKeyProvider
 import me.proton.core.drive.search.data.crypto.SearchNameCipher
 import me.proton.core.drive.search.data.index.FakeSearchKeyWrapper
 import me.proton.core.drive.search.data.index.FakeSearchNameDecryptor
 import me.proton.core.drive.search.data.index.SearchIndexer
+import me.proton.core.drive.search.data.manager.SmartSearchIndexImpl
 import me.proton.core.drive.search.data.model.DeviceProfile
 import me.proton.core.drive.search.data.model.EmbeddingModelCatalog
 import me.proton.core.drive.search.data.model.ModelStore
@@ -42,6 +56,11 @@ import me.proton.core.drive.search.data.model.SmartSearchPreferences
 import me.proton.core.drive.search.domain.embedding.ComputeBackend
 import me.proton.core.drive.search.domain.embedding.ComputeBackend.GPU
 import me.proton.core.drive.search.domain.embedding.ComputeBackend.NPU
+import me.proton.core.drive.search.domain.entity.SmartSearchModelState
+import me.proton.core.drive.search.domain.entity.SmartSearchProgress
+import me.proton.core.drive.search.domain.usecase.SmartSearchModel
+import me.proton.core.drive.share.domain.entity.Share
+import me.proton.core.drive.share.domain.usecase.GetMainShare
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -49,7 +68,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.RandomAccessFile
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -102,13 +120,18 @@ class SearchEmbeddingIndexerTest {
         catalog = catalog,
     )
 
-    private suspend fun link(id: String, name: String) {
+    private suspend fun link(
+        id: String,
+        name: String,
+        shareId: String = this.shareId,
+        parentId: String = "root-id",
+    ) {
         db.driveLinkDao.insertOrUpdate(
             NullableLinkEntity(
                 userId = userId,
                 shareId = shareId,
                 id = id,
-                parentId = "root-id",
+                parentId = parentId,
                 type = 2L,
                 signatureAddress = "",
                 name = "enc:$name",
@@ -121,7 +144,7 @@ class SearchEmbeddingIndexerTest {
         db.searchEmbeddingDao.getVectors(userId, shareId, catalog.vectorSpace(backend))
 
     private suspend fun progress(backend: ComputeBackend = NPU) =
-        db.searchEmbeddingDao.observeCounts(userId, catalog.vectorSpace(backend)).first()
+        db.searchEmbeddingDao.observeCounts(userId, shareId, catalog.vectorSpace(backend)).first()
             .let { counts -> counts.ready to counts.total }
 
     @Test
@@ -136,6 +159,35 @@ class SearchEmbeddingIndexerTest {
         assertEquals(setOf("a", "b"), vectors().map { it.linkId }.toSet())
         assertEquals(2L to 2L, progress())
         assertEquals(emptyList<Any>(), db.searchEmbeddingDao.getPending(userId, shareId, catalog.vectorSpace(NPU), "", 10))
+    }
+
+    @Test
+    fun `progress reports the main share when it becomes available`() = runTest {
+        val otherShare = database.standardShareByMe("other") {
+            folder(id = share.linkId) {}
+        }
+        link("a", "bill.pdf")
+        link("b", "photo.jpg")
+        link("a", "shared.pdf", shareId = otherShare.id, parentId = "root-id-${otherShare.id}")
+        val indexer = indexer()
+        indexer.embedPending(userId, otherShare.id) { true }
+        val share = mockk<Share> { every { id } returns mainShareId }
+        val mainShare = MutableStateFlow<DataResult<Share>>(DataResult.Error.Local("Unavailable", null))
+        val progress = SmartSearchIndexImpl(
+            appContext = ApplicationProvider.getApplicationContext(),
+            db = db,
+            settings = mockk(),
+            engine = mockk { every { readyBackend() } returns NPU },
+            catalog = catalog,
+            model = mockk<SmartSearchModel> { every { state } returns flowOf(SmartSearchModelState.Ready(NPU)) },
+            getMainShare = mockk<GetMainShare> { every { this@mockk(userId) } returns mainShare },
+        ).progress(userId)
+
+        val counts = async { progress.take(2).toList() }
+        runCurrent()
+        mainShare.value = share.asSuccess
+
+        assertEquals(listOf(SmartSearchProgress(0, 0), SmartSearchProgress(0, 2)), counts.await())
     }
 
     @Test

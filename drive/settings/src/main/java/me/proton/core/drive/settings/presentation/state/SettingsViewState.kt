@@ -58,7 +58,7 @@ data class SmartSearchSettingsViewState(
     val state: SmartSearchModelState,
     /** The best this phone can run the model on */
     val supported: ComputeBackend,
-    val downloadSizeBytes: Long,
+    val estimatedDownloadSizeBytes: Long,
     /** Names still being read by the model, null when there are none */
     val progress: SmartSearchProgress? = null,
 )

@@ -70,11 +70,13 @@
     <string name="settings_smart_search_failed_unsupported">The model does not run on this phone. Tap to try again.</string>
     <string name="settings_smart_search_dialog_title">Turn on smart search?</string>
     <!--
-        Variable %1$s is the formatted size of the download
+        Variable %1$s is the formatted estimated download size, including fallback
         example
-            "This downloads a 188 MB model (EmbeddingGemma-2) from huggingface.co…"
+            "The estimated download from huggingface.co is up to 352 MB…"
     -->
-    <string name="settings_smart_search_dialog_message">This downloads a %1$s model (EmbeddingGemma-2) from huggingface.co. It runs on this phone: your file names and searches are not sent anywhere.</string>
+    <string name="settings_smart_search_dialog_message">The estimated download from huggingface.co is up to %1$s, including a fallback model if needed. EmbeddingGemma-2 runs on this phone. Your file names and searches stay on this device.</string>
+    <string name="settings_smart_search_dialog_reuse">Smart search will reuse the model already on this device. Your file names and searches stay on this device.</string>
+    <string name="settings_smart_search_dialog_enable">Turn on</string>
     <string name="settings_smart_search_dialog_mobile_data">The download may use mobile data.</string>
     <string name="settings_smart_search_dialog_confirm">Download</string>
     <string name="settings_photos_backup">@string/photos_backup_title</string>

@@ -211,15 +211,15 @@ class SettingsViewModel @Inject constructor(
 
     private val smartSearchViewState: Flow<SmartSearchSettingsViewState?> = combine(
         searchSettings.smartSearchEnabled(userId),
-        smartSearchModel.state,
+        smartSearchModel.state.map { state -> state to smartSearchModel.estimatedDownloadSizeBytes() },
         smartSearchIndex.progress(userId),
-    ) { enabled, state, progress ->
+    ) { enabled, (state, estimatedDownloadSizeBytes), progress ->
         smartSearchModel.supportedBackends.firstOrNull()?.let { supported ->
             SmartSearchSettingsViewState(
                 enabled = enabled,
                 state = state,
                 supported = supported,
-                downloadSizeBytes = smartSearchModel.downloadSizeBytes,
+                estimatedDownloadSizeBytes = estimatedDownloadSizeBytes,
                 progress = progress.takeUnless { it.isComplete },
             )
         }
@@ -344,7 +344,10 @@ class SettingsViewModel @Inject constructor(
             }
         },
         onSearchWifiOnly = { wifiOnly ->
-            viewModelScope.launch { searchSettings.setWifiOnly(userId, wifiOnly) }
+            viewModelScope.launch {
+                searchSettings.setWifiOnly(userId, wifiOnly)
+                smartSearchModel.updateDownloadConstraints(userId)
+            }
         },
         onSmartSearchEnabled = { enabled ->
             viewModelScope.launch { setSmartSearch(userId, enabled) }

@@ -30,14 +30,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.base.data.workmanager.addTags
+import me.proton.core.drive.base.domain.extension.filterSuccessOrError
+import me.proton.core.drive.base.domain.extension.toResult
 import me.proton.core.drive.search.data.db.SearchDatabase
 import me.proton.core.drive.search.data.embedding.EmbeddingEngineHolder
 import me.proton.core.drive.search.data.model.EmbeddingModelCatalog
@@ -46,6 +50,7 @@ import me.proton.core.drive.search.domain.entity.SmartSearchProgress
 import me.proton.core.drive.search.domain.usecase.SearchSettings
 import me.proton.core.drive.search.domain.usecase.SmartSearchIndex
 import me.proton.core.drive.search.domain.usecase.SmartSearchModel
+import me.proton.core.drive.share.domain.usecase.GetMainShare
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.milliseconds
@@ -59,6 +64,7 @@ class SmartSearchIndexImpl @Inject constructor(
     private val engine: EmbeddingEngineHolder,
     private val catalog: EmbeddingModelCatalog,
     private val model: SmartSearchModel,
+    private val getMainShare: GetMainShare,
 ) : SmartSearchIndex {
 
     private val workManager get() = WorkManager.getInstance(appContext)
@@ -102,12 +108,26 @@ class SmartSearchIndexImpl @Inject constructor(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun progress(userId: UserId): Flow<SmartSearchProgress> = model.state.flatMapLatest {
-        engine.readyBackend()?.let { backend ->
-            db.searchEmbeddingDao.observeCounts(userId, catalog.vectorSpace(backend))
-                .map { counts -> SmartSearchProgress(counts.ready, counts.total) }
-        } ?: flowOf(SmartSearchProgress(0, 0))
-    }
+    override fun progress(userId: UserId): Flow<SmartSearchProgress> = model.state
+        .map { engine.readyBackend() }
+        .distinctUntilChanged()
+        .flatMapLatest { backend ->
+            if (backend == null) return@flatMapLatest flowOf(SmartSearchProgress(0, 0))
+            getMainShare(userId)
+                .filterSuccessOrError()
+                .map { result -> result.toResult().getOrNull()?.id?.id }
+                .distinctUntilChanged()
+                .flatMapLatest { shareId ->
+                    if (shareId == null) {
+                        flowOf(SmartSearchProgress(0, 0))
+                    } else {
+                        db.searchEmbeddingDao.observeCounts(userId, shareId, catalog.vectorSpace(backend))
+                            .map { counts -> SmartSearchProgress(counts.ready, counts.total) }
+                    }
+                }
+        }
+        .onStart { emit(SmartSearchProgress(0, 0)) }
+        .distinctUntilChanged()
 
     companion object {
         private val STOP_TIMEOUT = 10.seconds
