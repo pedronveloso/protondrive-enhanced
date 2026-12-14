@@ -36,9 +36,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,8 +77,8 @@ import me.proton.android.drive.ui.viewmodel.SearchViewModel
 import me.proton.android.drive.ui.viewstate.SearchGroup
 import me.proton.core.compose.theme.ProtonDimens
 import me.proton.core.compose.theme.ProtonTheme
-import me.proton.core.compose.theme.captionWeak
 import me.proton.core.compose.theme.defaultNorm
+import me.proton.core.compose.theme.defaultSmallNorm
 import me.proton.core.compose.theme.defaultSmallStrongNorm
 import me.proton.core.compose.theme.defaultSmallWeak
 import me.proton.core.compose.theme.defaultStrongNorm
@@ -88,6 +89,8 @@ import me.proton.core.drive.i18n.R as I18N
 import me.proton.core.drive.link.domain.entity.FileId
 import me.proton.core.drive.link.domain.entity.FolderId
 import me.proton.core.presentation.R as CorePresentation
+
+private const val BANNER_TINT = 0.12f
 
 /**
  * Search of file and folder names in My files. Results are grouped by the folder that holds them, each group
@@ -124,16 +127,8 @@ fun SearchScreen(
             onBack = navigateBack,
             onSearch = { keyboard?.hide() },
         )
-        viewState.smartSearch?.let { backend ->
-            // NPU, GPU and CPU are written the same in every language
-            Text(
-                text = stringResource(I18N.string.search_smart_badge, backend.name),
-                style = ProtonTheme.typography.captionWeak,
-                modifier = Modifier
-                    .padding(horizontal = ProtonDimens.DefaultSpacing, vertical = ProtonDimens.ExtraSmallSpacing)
-                    .background(ProtonTheme.colors.backgroundSecondary, RoundedCornerShape(50))
-                    .padding(horizontal = ProtonDimens.SmallSpacing, vertical = ProtonDimens.ExtraSmallSpacing),
-            )
+        if (viewState.smartSearch != null) {
+            SmartSearchBanner()
         }
         viewState.itemsReadyWhileIndexing?.let { itemsReady ->
             Text(
@@ -167,6 +162,30 @@ fun SearchScreen(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun SmartSearchBanner() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ProtonTheme.colors.brandNorm.copy(alpha = BANNER_TINT))
+            .padding(horizontal = ProtonDimens.DefaultSpacing, vertical = ProtonDimens.SmallSpacing),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ProtonDimens.SmallSpacing),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.AutoAwesome,
+            // The text says it all
+            contentDescription = null,
+            tint = ProtonTheme.colors.brandNorm,
+            modifier = Modifier.size(ProtonDimens.SmallIconSize),
+        )
+        Text(
+            text = stringResource(I18N.string.search_smart_banner),
+            style = ProtonTheme.typography.defaultSmallNorm,
+        )
     }
 }
 
