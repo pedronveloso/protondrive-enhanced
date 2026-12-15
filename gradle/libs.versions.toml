@@ -1,4 +1,8 @@
 [versions]
+# Smart search (on-device embeddings)
+litertlm = "0.19.0"
+litert-npu-runtime = "2.4.1"
+qnn-runtime = "2.52.0"
 # Accompanist
 accompanist = "0.32.0"
 # Android
@@ -96,6 +100,11 @@ protobufJavaLite = "4.29.2"
 ufc-android-payment = "1.2.0"
 
 [libraries]
+# On-device embeddings for smart search. The NPU runtime and QNN versions are tied to the LiteRT
+# version inside litertlm. litertlm 0.20+ ships Java 25 class files, which this AGP cannot process.
+litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
+litert-npu-runtime-qualcomm = { module = "com.google.ai.edge.litert:litert-npu-runtime-qualcomm", version.ref = "litert-npu-runtime" }
+qnn-runtime = { module = "com.qualcomm.qti:qnn-runtime", version.ref = "qnn-runtime" }
 # Gradle
 gradle-plugin-android = { module = "com.android.tools.build:gradle", version.ref = "android-gradle-plugin" }
 gradle-plugin-kotlin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

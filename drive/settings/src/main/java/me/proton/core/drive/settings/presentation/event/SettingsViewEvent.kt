@@ -33,4 +33,6 @@ data class SettingsViewEvent(
     val onShowLog: () -> Unit,
     val onSearchEnabled: (Boolean) -> Unit = {},
     val onSearchWifiOnly: (Boolean) -> Unit = {},
+    val onSmartSearchEnabled: (Boolean) -> Unit = {},
+    val onSmartSearchRetry: () -> Unit = {},
 )

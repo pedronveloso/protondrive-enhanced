@@ -56,7 +56,8 @@ class SearchDataRepositoryImpl @Inject constructor(
 
     override suspend fun hasSearchData(userId: UserId): Boolean =
         db.searchDownloadedLinkDao.hasAny(userId) || db.searchIndexEntryDao.hasAny(userId) ||
-            db.searchCrawlFolderDao.hasAny(userId) || db.searchKeyDao.hasAny(userId)
+            db.searchCrawlFolderDao.hasAny(userId) || db.searchKeyDao.hasAny(userId) ||
+            db.searchEmbeddingDao.hasAny(userId)
 
     override suspend fun removeSearchData(userId: UserId) {
         nameCache.clear(userId)
@@ -77,6 +78,7 @@ class SearchDataRepositoryImpl @Inject constructor(
             }
         // Rows of SearchDownloadedLinkEntity that remain belong to kept links, for a later removal
         db.searchIndexEntryDao.deleteAll(userId)
+        db.searchEmbeddingDao.deleteAll(userId)
         db.searchCrawlFolderDao.deleteAll(userId)
         db.searchKeyDao.deleteAll(userId)
     }

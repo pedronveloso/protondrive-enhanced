@@ -32,21 +32,27 @@ class SearchNameCipher @Inject constructor() {
 
     private val random = SecureRandom()
 
-    fun encrypt(key: SecretKey, associatedData: String, name: String): ByteArray {
+    fun encrypt(key: SecretKey, associatedData: String, name: String): ByteArray =
+        encrypt(key, associatedData, name.toByteArray(Charsets.UTF_8))
+
+    fun encrypt(key: SecretKey, associatedData: String, content: ByteArray): ByteArray {
         val iv = ByteArray(IV_BYTES).also(random::nextBytes)
         val cipher = Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
             updateAAD(associatedData.toByteArray(Charsets.UTF_8))
         }
-        return iv + cipher.doFinal(name.toByteArray(Charsets.UTF_8))
+        return iv + cipher.doFinal(content)
     }
 
-    fun decrypt(key: SecretKey, associatedData: String, blob: ByteArray): String {
+    fun decrypt(key: SecretKey, associatedData: String, blob: ByteArray): String =
+        String(decryptBytes(key, associatedData, blob), Charsets.UTF_8)
+
+    fun decryptBytes(key: SecretKey, associatedData: String, blob: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, blob.copyOfRange(0, IV_BYTES)))
             updateAAD(associatedData.toByteArray(Charsets.UTF_8))
         }
-        return String(cipher.doFinal(blob, IV_BYTES, blob.size - IV_BYTES), Charsets.UTF_8)
+        return cipher.doFinal(blob, IV_BYTES, blob.size - IV_BYTES)
     }
 
     companion object {

@@ -536,6 +536,15 @@ sealed class Screen(val route: String) {
         const val USER_ID = Screen.USER_ID
     }
 
+    /** A folder opened from search, shown on top of it so that going back returns to the results. */
+    data object SearchFolder : Screen(filesBrowsableRoute("search-folder")) {
+        operator fun invoke(userId: UserId, folderId: FolderId?, folderName: String? = null) =
+            filesBrowsableBuildRoute("search-folder", userId, folderId, folderName)
+
+        /** Declared by this destination only: there is no home around the folder, so no side menu. */
+        const val WITHOUT_HOME = "withoutHome"
+    }
+
     data object OfflineFiles : Screen(filesBrowsableRoute("offline")) {
         operator fun invoke(userId: UserId, folderId: FolderId? = null, folderName: String? = null) =
             filesBrowsableBuildRoute("offline", userId, folderId, folderName)

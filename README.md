@@ -4,13 +4,14 @@ Copyright (c) 2023 Proton AG
 
 ## About this fork
 
-This is an unofficial fork of [Proton Drive for Android](https://github.com/ProtonDriveApps/android-drive). It is not affiliated with or endorsed by Proton AG. It adds one feature: **search by file name** in "My files".
+This is an unofficial fork of [Proton Drive for Android](https://github.com/ProtonDriveApps/android-drive). It is not affiliated with or endorsed by Proton AG. It adds **search by file name** in "My files", optionally helped by an on-device model that also finds names by their meaning.
 
 ### What it does
 
 - A search icon at the top of "My files" opens a search screen. Matching ignores case and accents, and every word you type must appear in the name.
 - Results are grouped by containing folder. Each group shows the folder name and its path; tap a file to open it, or a group header to open the folder.
 - Searching works offline once the index is built.
+- **Smart search** (off by default, in Settings under Search) also finds names that are close in meaning to what you type, so "invoice" can find `bill_march.pdf`. Both kinds of hit are ranked together; exact matches and matches at the start of a name stay on top. It reads names only, not what is inside files.
 
 ### How it works
 
@@ -19,6 +20,14 @@ This is an unofficial fork of [Proton Drive for Android](https://github.com/Prot
 - Turning "Search in My files" off in Settings, or signing out, deletes the index and the folder data it downloaded.
 - The index takes storage: roughly 4 KB per file or folder, so a very large account can grow the database by hundreds of MB. See [drive/search/README.md](drive/search/README.md).
 - Only "My files" is searched. Shared items, Computers and Photos are not, and neither are file contents.
+
+### Smart search
+
+Turning it on downloads [EmbeddingGemma-2](https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm) (text only, Apache 2.0) from Hugging Face, roughly 165 to 210 MB depending on the phone. The download is pinned to one revision, checked against its SHA-256, and made without any account information. The model runs on the phone: names and queries are never sent anywhere. Turning it off deletes the model and what it stored.
+
+It runs on the NPU of recent Qualcomm chips (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite and 8 Elite Gen 5), otherwise on the GPU or the CPU. Settings and the search screen say which. Only a Snapdragon 8 Elite phone has been tried.
+
+For the NPU the app includes Qualcomm's AI Engine Direct runtime, which is **proprietary** and not covered by this repository's GPL license. It also makes the app larger, even if smart search stays off. Keep this in mind before redistributing a build.
 
 ### Builds
 

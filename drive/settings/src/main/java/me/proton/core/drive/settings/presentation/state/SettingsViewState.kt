@@ -20,6 +20,9 @@ package me.proton.core.drive.settings.presentation.state
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import me.proton.core.drive.search.domain.embedding.ComputeBackend
+import me.proton.core.drive.search.domain.entity.SmartSearchModelState
+import me.proton.core.drive.search.domain.entity.SmartSearchProgress
 import me.proton.core.drive.settings.presentation.component.DebugSettingsStateAndEvent
 import kotlin.time.Duration
 
@@ -46,6 +49,18 @@ data class SettingsViewState(
 data class SearchSettingsViewState(
     val enabled: Boolean,
     val wifiOnly: Boolean,
+    /** Null where this phone cannot run the model. */
+    val smart: SmartSearchSettingsViewState? = null,
+)
+
+data class SmartSearchSettingsViewState(
+    val enabled: Boolean,
+    val state: SmartSearchModelState,
+    /** The best this phone can run the model on */
+    val supported: ComputeBackend,
+    val estimatedDownloadSizeBytes: Long,
+    /** Names still being read by the model, null when there are none */
+    val progress: SmartSearchProgress? = null,
 )
 
 sealed class LegalLink(

@@ -23,6 +23,7 @@ import me.proton.core.data.room.db.Database
 import me.proton.core.data.room.db.migration.DatabaseMigration
 import me.proton.core.drive.search.data.db.dao.SearchCrawlFolderDao
 import me.proton.core.drive.search.data.db.dao.SearchDownloadedLinkDao
+import me.proton.core.drive.search.data.db.dao.SearchEmbeddingDao
 import me.proton.core.drive.search.data.db.dao.SearchIndexEntryDao
 import me.proton.core.drive.search.data.db.dao.SearchKeyDao
 
@@ -31,6 +32,7 @@ interface SearchDatabase : Database {
     val searchIndexEntryDao: SearchIndexEntryDao
     val searchCrawlFolderDao: SearchCrawlFolderDao
     val searchKeyDao: SearchKeyDao
+    val searchEmbeddingDao: SearchEmbeddingDao
 
     companion object {
         val MIGRATION_0 = object : DatabaseMigration {
@@ -104,6 +106,30 @@ interface SearchDatabase : Database {
                     PRIMARY KEY(`user_id`),
                     FOREIGN KEY(`user_id`) REFERENCES `AccountEntity`(`userId`)
                     ON UPDATE NO ACTION ON DELETE CASCADE )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_1 = object : DatabaseMigration {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `SearchEmbeddingEntity` (
+                    `user_id` TEXT NOT NULL,
+                    `share_id` TEXT NOT NULL,
+                    `link_id` TEXT NOT NULL,
+                    `fingerprint` TEXT NOT NULL,
+                    `vector_blob` BLOB NOT NULL,
+
+                    PRIMARY KEY(`user_id`, `share_id`, `link_id`),
+                    FOREIGN KEY(`user_id`, `share_id`, `link_id`) REFERENCES `LinkEntity`(`user_id`, `share_id`, `id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE )
+                    """.trimIndent()
+                )
+                database.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `index_SearchEmbeddingEntity_user_id` ON `SearchEmbeddingEntity` (`user_id`)
                     """.trimIndent()
                 )
             }

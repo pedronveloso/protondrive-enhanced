@@ -24,11 +24,14 @@ import javax.inject.Inject
 /** Puts indexing in the state the feature flag and the user's settings ask for. */
 class ApplySearchIndexingState @Inject constructor(
     private val manager: SearchIndexingManager,
+    private val smartSearchModel: SmartSearchModel,
+    private val smartSearchIndex: SmartSearchIndex,
 ) {
     /**
      * @param flagOn the feature flag, null while it is not known
      * @param wifiOnly the setting now
      * @param previousWifiOnly the setting the last time this was called, null the first time
+     * @param smartEnabled whether the user turned smart search on
      */
     suspend operator fun invoke(
         userId: UserId,
@@ -36,14 +39,25 @@ class ApplySearchIndexingState @Inject constructor(
         enabled: Boolean,
         wifiOnly: Boolean,
         previousWifiOnly: Boolean?,
+        smartEnabled: Boolean = false,
     ) {
         when (SearchIndexingAction.of(flagOn, enabled)) {
             SearchIndexingAction.START -> {
                 // The network constraint is fixed when the work is scheduled
-                if (previousWifiOnly != null && previousWifiOnly != wifiOnly) manager.stop(userId)
+                val networkChanged = previousWifiOnly != null && previousWifiOnly != wifiOnly
+                if (networkChanged) manager.stop(userId)
                 manager.start(userId)
+                if (smartEnabled) {
+                    // Installing again replaces a queued download, for it to wait for the right network
+                    if (networkChanged) smartSearchModel.install(userId) else smartSearchModel.ensureInstalled(userId)
+                    smartSearchIndex.update(userId)
+                }
             }
-            SearchIndexingAction.DISABLE -> manager.disable(userId)
+            SearchIndexingAction.DISABLE -> {
+                smartSearchIndex.remove(userId)
+                manager.disable(userId)
+                smartSearchModel.release(userId)
+            }
             SearchIndexingAction.NONE -> Unit
         }
     }

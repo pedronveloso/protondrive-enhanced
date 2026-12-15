@@ -43,6 +43,7 @@ import me.proton.core.drive.search.data.index.SearchIndexer
 import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
 import me.proton.core.drive.search.domain.usecase.SearchIndexingNotifier
 import me.proton.core.drive.search.domain.usecase.SearchSettings
+import me.proton.core.drive.search.domain.usecase.SmartSearchIndex
 import me.proton.core.drive.share.domain.entity.Share
 import me.proton.core.drive.share.domain.entity.ShareId
 import me.proton.core.drive.share.domain.usecase.GetMainShare
@@ -65,6 +66,7 @@ class SearchCrawlWorkerTest {
     private val indexer = mockk<SearchIndexer> { coEvery { indexPending(any(), any()) } returns 0 }
     private val notifier = mockk<SearchIndexingNotifier>(relaxed = true)
     private val manager = mockk<SearchIndexingManager>(relaxed = true)
+    private val smartSearchIndex = mockk<SmartSearchIndex>(relaxed = true)
     private val settings = mockk<SearchSettings> {
         every { enabled(userId) } answers { flowOf(enabled) }
     }
@@ -88,7 +90,7 @@ class SearchCrawlWorkerTest {
     ).setRunAttemptCount(attempt).setWorkerFactory(object : WorkerFactory() {
         override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
             SearchCrawlWorker(
-                appContext, workerParameters, getMainShare, crawler, indexer, settings, notifier, manager,
+                appContext, workerParameters, getMainShare, crawler, indexer, settings, notifier, manager, smartSearchIndex,
                 db = mockk(), transferDataNotifier, appLifecycleProvider,
             )
     }).build()

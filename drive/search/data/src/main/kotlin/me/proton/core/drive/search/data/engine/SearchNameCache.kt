@@ -42,7 +42,10 @@ class SearchNameCache @Inject constructor() {
     /** What is known about one indexed link. */
     class Name(val fingerprint: String, val normalized: String, val folderName: String?)
 
-    private class Snapshot(val shareId: String, val names: Map<String, Name>)
+    /** The vector of an indexed name, with the fingerprint it was stored under. */
+    class Vector(val fingerprint: String, val values: ByteArray)
+
+    private class Snapshot(val shareId: String, val names: Map<String, Name>, val vectors: Map<String, Vector>)
 
     private val snapshots = ConcurrentHashMap<UserId, Snapshot>()
     private val expiry = ConcurrentHashMap<UserId, Job>()
@@ -52,9 +55,19 @@ class SearchNameCache @Inject constructor() {
     fun get(userId: UserId, shareId: String): Map<String, Name> =
         snapshots[userId]?.takeIf { snapshot -> snapshot.shareId == shareId }?.names.orEmpty()
 
+    /** The vectors known for the share, by link id. */
+    fun vectors(userId: UserId, shareId: String): Map<String, Vector> =
+        snapshots[userId]?.takeIf { snapshot -> snapshot.shareId == shareId }?.vectors.orEmpty()
+
     /** Replaces what is cached for the user by [known] (only the links still in the index). */
-    fun put(userId: UserId, shareId: String, known: Map<String, Name>, idle: Duration = IDLE) {
-        snapshots[userId] = Snapshot(shareId, known)
+    fun put(
+        userId: UserId,
+        shareId: String,
+        known: Map<String, Name>,
+        idle: Duration = IDLE,
+        vectors: Map<String, Vector> = emptyMap(),
+    ) {
+        snapshots[userId] = Snapshot(shareId, known, vectors)
         expiry.put(userId, scope.launch {
             delay(idle)
             clear(userId)

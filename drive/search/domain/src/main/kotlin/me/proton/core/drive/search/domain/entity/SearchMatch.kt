@@ -24,6 +24,8 @@ enum class SearchMatch {
     PREFIX,
     WORD_START,
     SUBSTRING,
+    /** The words are not in the name, which is close to them in meaning. */
+    RELATED,
 }
 
 object SearchMatcher {

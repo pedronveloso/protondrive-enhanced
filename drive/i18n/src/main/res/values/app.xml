@@ -182,6 +182,7 @@
     <string name="search_hint">Search in My files</string>
     <string name="search_action">Search</string>
     <string name="search_clear_action">Clear search</string>
+    <string name="search_smart_banner">On-device AI is improving search results</string>
     <string name="search_empty_title">Search by file or folder name</string>
     <string name="search_empty_description">Type a name to find files and folders in My files.</string>
     <string name="search_no_results_title">No results</string>

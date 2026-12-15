@@ -42,11 +42,19 @@ class SearchSettingsImpl @Inject constructor(
         emitAll(getUserDataStore(userId).data.map { preferences -> preferences[Keys.searchWifiOnly] ?: false })
     }.distinctUntilChanged()
 
+    override fun smartSearchEnabled(userId: UserId): Flow<Boolean> = flow {
+        emitAll(getUserDataStore(userId).data.map { preferences -> preferences[Keys.searchSmartEnabled] ?: false })
+    }.distinctUntilChanged()
+
     override suspend fun setEnabled(userId: UserId, enabled: Boolean) {
         getUserDataStore(userId).edit { preferences -> preferences[Keys.searchEnabled] = enabled }
     }
 
     override suspend fun setWifiOnly(userId: UserId, wifiOnly: Boolean) {
         getUserDataStore(userId).edit { preferences -> preferences[Keys.searchWifiOnly] = wifiOnly }
+    }
+
+    override suspend fun setSmartSearchEnabled(userId: UserId, enabled: Boolean) {
+        getUserDataStore(userId).edit { preferences -> preferences[Keys.searchSmartEnabled] = enabled }
     }
 }

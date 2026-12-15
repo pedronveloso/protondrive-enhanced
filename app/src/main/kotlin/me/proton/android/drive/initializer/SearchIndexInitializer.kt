@@ -65,23 +65,31 @@ class SearchIndexInitializer : Initializer<Unit> {
             accountManager.observe(appLifecycleProvider.lifecycle, Lifecycle.State.CREATED)
                 .onAccountReady { account ->
                     val userId = account.userId
-                    var previous: Triple<FeatureFlag.State, Boolean, Boolean>? = null
+                    var previous: Settings? = null
                     combine(
                         getFeatureFlagFlow(driveAndroidFileNameSearch(userId)).map { flag -> flag.state },
                         searchSettings.enabled(userId),
                         searchSettings.wifiOnly(userId),
-                        ::Triple,
+                        searchSettings.smartSearchEnabled(userId),
+                        ::Settings,
                     )
                         .distinctUntilChanged()
                         .onEach { current ->
-                            val (flag, enabled, wifiOnly) = current
+                            val (flag, enabled, wifiOnly, smartEnabled) = current
                             coRunCatching {
                                 val flagOn = when (flag) {
                                     FeatureFlag.State.ENABLED -> true
                                     FeatureFlag.State.DISABLED -> false
                                     FeatureFlag.State.NOT_FOUND -> null
                                 }
-                                applySearchIndexingState(userId, flagOn, enabled, wifiOnly, previous?.third)
+                                applySearchIndexingState(
+                                    userId = userId,
+                                    flagOn = flagOn,
+                                    enabled = enabled,
+                                    wifiOnly = wifiOnly,
+                                    previousWifiOnly = previous?.wifiOnly,
+                                    smartEnabled = smartEnabled,
+                                )
                             }.onFailure { error ->
                                 // The class only: the message of an exception may say more than a log should
                                 CoreLogger.w(
@@ -98,6 +106,13 @@ class SearchIndexInitializer : Initializer<Unit> {
                 }
         }
     }
+
+    private data class Settings(
+        val flag: FeatureFlag.State,
+        val enabled: Boolean,
+        val wifiOnly: Boolean,
+        val smartEnabled: Boolean,
+    )
 
     override fun dependencies(): List<Class<out Initializer<*>>> = listOf(
         AccountStateHandlerInitializer::class.java,

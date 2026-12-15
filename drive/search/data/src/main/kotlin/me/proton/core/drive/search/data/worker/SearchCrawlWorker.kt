@@ -38,6 +38,7 @@ import me.proton.core.drive.search.domain.entity.SearchIndexStatus
 import me.proton.core.drive.search.domain.usecase.SearchIndexingManager
 import me.proton.core.drive.search.domain.usecase.SearchIndexingNotifier
 import me.proton.core.drive.search.domain.usecase.SearchSettings
+import me.proton.core.drive.search.domain.usecase.SmartSearchIndex
 import me.proton.core.drive.announce.event.domain.entity.Event
 import me.proton.core.drive.base.domain.util.coRunCatching
 import me.proton.core.drive.notification.domain.entity.NotificationId
@@ -60,6 +61,7 @@ class SearchCrawlWorker @AssistedInject constructor(
     private val settings: SearchSettings,
     private val notifier: SearchIndexingNotifier,
     private val manager: SearchIndexingManager,
+    private val smartSearchIndex: SmartSearchIndex,
     private val db: SearchDatabase,
     private val transferDataNotifier: TransferDataNotifier,
     private val appLifecycleProvider: AppLifecycleProvider,
@@ -96,6 +98,7 @@ class SearchCrawlWorker @AssistedInject constructor(
             },
         )
         indexer.indexPending(userId, shareId)
+        smartSearchIndex.update(userId)
         return when (outcome) {
             SearchCrawler.Outcome.FINISHED -> {
                 notifier.dismiss(userId)

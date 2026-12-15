@@ -18,6 +18,7 @@
 
 package me.proton.android.drive.ui.viewstate
 
+import me.proton.core.drive.search.domain.embedding.ComputeBackend
 import me.proton.core.drive.drivelink.domain.entity.DriveLink
 
 /** Results found in one folder. [folder] is null for the top of My files. */
@@ -35,6 +36,8 @@ data class SearchViewState(
     val isLoading: Boolean = true,
     /** Files that can already be found while the rest is still being indexed, null once it is complete. */
     val itemsReadyWhileIndexing: Long? = null,
+    /** The hardware smart search runs on, null when names are only matched by their letters. */
+    val smartSearch: ComputeBackend? = null,
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
 }

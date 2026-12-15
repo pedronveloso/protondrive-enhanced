@@ -126,6 +126,7 @@ import me.proton.android.drive.ui.screen.PickerPhotosScreen
 import me.proton.android.drive.ui.screen.PreviewScreen
 import me.proton.android.drive.ui.screen.ScanDocumentNameScreen
 import me.proton.android.drive.ui.screen.ScanDocumentScreen
+import me.proton.android.drive.ui.screen.SearchFolderScreen
 import me.proton.android.drive.ui.screen.SearchScreen
 import me.proton.android.drive.ui.screen.SettingsScreen
 import me.proton.android.drive.ui.screen.SigningOutScreen
@@ -359,6 +360,7 @@ fun AppNavGraph(
         addConfirmRemoveAllOfflineDialog(navController)
         addTrash(navController)
         addSearch(navController)
+        addSearchFolder(navController)
         addOffline(navController)
         addPagerPreview(navController)
         addSettings(navController)
@@ -1465,11 +1467,73 @@ fun NavGraphBuilder.addSearch(navController: NavHostController) = composable(
     SearchScreen(
         navigateBack = { navController.popBackStack(route = Screen.Search.route, inclusive = true) },
         navigateToFiles = { folderId, folderName ->
-            navController.navigate(Screen.Files(userId, folderId, folderName))
+            navController.navigate(Screen.SearchFolder(userId, folderId, folderName))
         },
         navigateToPreview = { fileId ->
             navController.navigate(Screen.PagerPreview(PagerType.SINGLE, userId, fileId))
         },
+    )
+}
+
+@ExperimentalCoroutinesApi
+@ExperimentalAnimationApi
+fun NavGraphBuilder.addSearchFolder(navController: NavHostController) = composable(
+    route = Screen.SearchFolder.route,
+    arguments = listOf(
+        navArgument(Screen.Files.USER_ID) { type = NavType.StringType },
+        navArgument(Screen.Files.SHARE_ID) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        },
+        navArgument(Screen.Files.FOLDER_ID) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        },
+        navArgument(Screen.Files.FOLDER_NAME) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        },
+        navArgument(Screen.SearchFolder.WITHOUT_HOME) {
+            type = NavType.BoolType
+            defaultValue = true
+        },
+    ),
+) { navBackStackEntry ->
+    val userId = UserId(navBackStackEntry.require(Screen.Files.USER_ID))
+    val folderId = navBackStackEntry.get<String>(Screen.Files.SHARE_ID)?.let { shareId ->
+        navBackStackEntry.get<String>(Screen.Files.FOLDER_ID)?.let { folderId ->
+            FolderId(ShareId(userId, shareId), folderId)
+        }
+    }
+    SearchFolderScreen(
+        navigateToFiles = { childId, childName ->
+            navController.navigate(Screen.SearchFolder(userId, childId, childName))
+        },
+        navigateToPreview = { fileId ->
+            navController.navigate(Screen.PagerPreview(PagerType.FOLDER, userId, fileId))
+        },
+        navigateToSortingDialog = { sorting ->
+            navController.navigate(Screen.Sorting(userId, folderId, sorting.by, sorting.direction))
+        },
+        navigateToFileOrFolderOptions = { linkId ->
+            navController.navigate(Screen.FileOrFolderOptions(userId, linkId))
+        },
+        navigateToMultipleFileOrFolderOptions = { selectionId ->
+            navController.navigate(Screen.MultipleFileOrFolderOptions(userId, selectionId))
+        },
+        navigateToParentFolderOptions = { parentId ->
+            navController.navigate(Screen.ParentFolderOptions(userId, parentId))
+        },
+        navigateToBlackFriday2026Promo = {
+            navController.navigate(Screen.Promo.BlackFriday2026(userId))
+        },
+        navigateToUpsellPromo = {
+            navController.navigate(Screen.Promo.Upsell(userId))
+        },
+        navigateBack = { navController.popBackStack() },
     )
 }
 

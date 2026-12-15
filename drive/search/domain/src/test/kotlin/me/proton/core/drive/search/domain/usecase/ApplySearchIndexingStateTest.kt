@@ -29,7 +29,9 @@ class ApplySearchIndexingStateTest {
 
     private val userId = UserId("user")
     private val manager = mockk<SearchIndexingManager>(relaxed = true)
-    private val apply = ApplySearchIndexingState(manager)
+    private val model = mockk<SmartSearchModel>(relaxed = true)
+    private val index = mockk<SmartSearchIndex>(relaxed = true)
+    private val apply = ApplySearchIndexingState(manager, model, index)
 
     @Test
     fun startsWhenTheFlagAndTheSettingAreOn() = runTest {
@@ -78,5 +80,35 @@ class ApplySearchIndexingStateTest {
         apply(userId, flagOn = true, enabled = true, wifiOnly = true, previousWifiOnly = true)
 
         coVerify(exactly = 0) { manager.stop(any()) }
+    }
+
+    @Test
+    fun keepsTheSmartSearchModelInstalledWhileSmartSearchIsOn() = runTest {
+        apply(userId, flagOn = true, enabled = true, wifiOnly = false, previousWifiOnly = null, smartEnabled = true)
+
+        coVerify(exactly = 1) { model.ensureInstalled(userId) }
+    }
+
+    @Test
+    fun doesNotFetchTheModelWhileSmartSearchIsOff() = runTest {
+        apply(userId, flagOn = true, enabled = true, wifiOnly = false, previousWifiOnly = null, smartEnabled = false)
+
+        coVerify(exactly = 0) { model.ensureInstalled(any()) }
+        coVerify(exactly = 0) { model.install(any()) }
+    }
+
+    @Test
+    fun queuesTheDownloadAgainWhenWifiOnlyChanges() = runTest {
+        apply(userId, flagOn = true, enabled = true, wifiOnly = true, previousWifiOnly = false, smartEnabled = true)
+
+        coVerify(exactly = 1) { model.install(userId) }
+    }
+
+    @Test
+    fun givesUpTheModelWhenSearchIsTurnedOff() = runTest {
+        apply(userId, flagOn = true, enabled = false, wifiOnly = false, previousWifiOnly = false, smartEnabled = true)
+
+        coVerify(exactly = 1) { index.remove(userId) }
+        coVerify(exactly = 1) { model.release(userId) }
     }
 }
