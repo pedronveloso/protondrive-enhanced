@@ -44,7 +44,7 @@ abstract class SearchIndexEntryDao : BaseDao<SearchIndexEntryEntity>() {
      */
     @Query("""
         SELECT l.id AS link_id, l.parent_id AS parent_id, l.name AS name, l.hash AS hash,
-            CASE WHEN e.fingerprint = l.hash || '|' || substr(l.name, -$FINGERPRINT_TAIL_LENGTH)
+            CASE WHEN e.fingerprint = $LINK_FINGERPRINT
                 THEN e.attempts ELSE 0 END AS attempts
         FROM LinkEntity l
         LEFT JOIN SearchIndexEntryEntity e
@@ -52,7 +52,7 @@ abstract class SearchIndexEntryDao : BaseDao<SearchIndexEntryEntity>() {
         WHERE l.user_id = :userId AND l.share_id = :shareId AND l.parent_id IS NOT NULL
             AND (
                 e.link_id IS NULL
-                OR e.fingerprint != l.hash || '|' || substr(l.name, -$FINGERPRINT_TAIL_LENGTH)
+                OR e.fingerprint != $LINK_FINGERPRINT
                 OR (e.name_blob IS NULL AND e.attempts < :maxAttempts)
             )
         ORDER BY l.parent_id
@@ -60,27 +60,27 @@ abstract class SearchIndexEntryDao : BaseDao<SearchIndexEntryEntity>() {
     """)
     abstract suspend fun getPending(userId: UserId, shareId: String, maxAttempts: Int, limit: Int): List<PendingLink>
 
-    /** Like [getPending], for the children of one folder only: cheap enough to run after each crawled page. */
+    /** Like [getPending], restricted to the IDs of a saved page. */
     @Query("""
         SELECT l.id AS link_id, l.parent_id AS parent_id, l.name AS name, l.hash AS hash,
-            CASE WHEN e.fingerprint = l.hash || '|' || substr(l.name, -$FINGERPRINT_TAIL_LENGTH)
+            CASE WHEN e.fingerprint = $LINK_FINGERPRINT
                 THEN e.attempts ELSE 0 END AS attempts
         FROM LinkEntity l
         LEFT JOIN SearchIndexEntryEntity e
             ON e.user_id = l.user_id AND e.share_id = l.share_id AND e.link_id = l.id
-        WHERE l.user_id = :userId AND l.share_id = :shareId AND l.parent_id = :parentId
+        WHERE l.user_id = :userId AND l.share_id = :shareId AND l.parent_id IS NOT NULL AND l.id IN (:linkIds)
             AND (
                 e.link_id IS NULL
-                OR e.fingerprint != l.hash || '|' || substr(l.name, -$FINGERPRINT_TAIL_LENGTH)
+                OR e.fingerprint != $LINK_FINGERPRINT
                 OR (e.name_blob IS NULL AND e.attempts < :maxAttempts)
             )
         ORDER BY l.id
         LIMIT :limit
     """)
-    abstract suspend fun getPendingIn(
+    abstract suspend fun getPendingInPage(
         userId: UserId,
         shareId: String,
-        parentId: String,
+        linkIds: List<String>,
         maxAttempts: Int,
         limit: Int,
     ): List<PendingLink>
@@ -107,6 +107,7 @@ abstract class SearchIndexEntryDao : BaseDao<SearchIndexEntryEntity>() {
 
     companion object {
         const val FINGERPRINT_TAIL_LENGTH = 16
+        internal const val LINK_FINGERPRINT = "l.hash || '|' || substr(l.name, -$FINGERPRINT_TAIL_LENGTH)"
 
         fun fingerprint(hash: String, encryptedName: String) =
             hash + "|" + encryptedName.takeLast(FINGERPRINT_TAIL_LENGTH)

@@ -32,6 +32,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import me.proton.android.drive.BuildConfig
+import me.proton.android.drive.ui.component.SearchDiagnosticsSetting
 import me.proton.android.drive.ui.viewmodel.SettingsViewModel
 import me.proton.core.drive.base.presentation.component.ProtonSnackbarHost
 import me.proton.core.drive.base.presentation.component.ProtonSnackbarHostState
@@ -79,6 +81,14 @@ fun SettingsScreen(
                     navigateToDefaultHomeTab = navigateToDefaultHomeTab,
                     navigateToLog = navigateToLog
                 ),
+                debugContent = {
+                    if (BuildConfig.DEBUG && BuildConfig.FLAVOR == BuildConfig.FLAVOR_DEVELOPMENT) {
+                        SearchDiagnosticsSetting(
+                            snapshots = viewModel.searchDiagnostics,
+                            searchAvailable = viewState.search != null,
+                        )
+                    }
+                },
             )
 
             ProtonSnackbarHost(

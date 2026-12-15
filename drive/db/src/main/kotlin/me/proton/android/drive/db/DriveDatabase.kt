@@ -460,7 +460,7 @@ abstract class DriveDatabase :
     DocumentScannerDatabase {
 
     companion object {
-        const val VERSION = 115
+        const val VERSION = 116
 
         private val migrations = listOf(
             DriveDatabaseMigrations.MIGRATION_1_2,
@@ -577,6 +577,7 @@ abstract class DriveDatabase :
             DriveDatabaseMigrations.MIGRATION_112_113,
             DriveDatabaseMigrations.MIGRATION_113_114,
             DriveDatabaseMigrations.MIGRATION_114_115,
+            DriveDatabaseMigrations.MIGRATION_115_116,
         )
 
         fun buildDatabase(context: Context): DriveDatabase =

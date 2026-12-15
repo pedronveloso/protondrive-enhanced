@@ -67,6 +67,7 @@ fun Settings(
     viewState: SettingsViewState,
     viewEvent: SettingsViewEvent,
     modifier: Modifier = Modifier,
+    debugContent: @Composable () -> Unit = {},
 ) {
     var showThemeDialog by remember { mutableStateOf(false) }
     if (showThemeDialog) {
@@ -196,7 +197,8 @@ fun Settings(
             if (viewState.debugSettingsStateAndEvent != null) {
                 DebugSettings(
                     viewState = viewState.debugSettingsStateAndEvent.viewState,
-                    viewEvent = viewState.debugSettingsStateAndEvent.viewEvent
+                    viewEvent = viewState.debugSettingsStateAndEvent.viewEvent,
+                    content = debugContent,
                 )
             }
 

@@ -68,17 +68,18 @@ class SearchIndexerTest {
     private suspend fun entries() = db.searchIndexEntryDao.getAll(userId).associateBy { it.linkId }
 
     @Test
-    fun indexesOnlyTheChildrenOfTheGivenFolderThenTheFullPassFindsTheRest() = runTest {
+    fun indexesOnlyTheSavedPageThenTheFullPassFindsTheRest() = runTest {
         link("docs", "enc:Docs", type = 1L)
         link("in-docs", "enc:Taxes.pdf", parent = "docs")
+        link("earlier-page", "enc:Older.pdf", parent = "docs")
         link("elsewhere", "enc:Photo.jpg")
 
-        val written = indexer.indexPendingIn(userId, shareId, "docs")
+        val written = indexer.indexPendingPage(userId, shareId, listOf("in-docs", "missing"))
 
         assertEquals(1, written)
         assertEquals(setOf("in-docs"), entries().keys)
-        assertEquals(2, indexer.indexPending(userId, shareId))
-        assertEquals(setOf("docs", "in-docs", "elsewhere"), entries().keys)
+        assertEquals(3, indexer.indexPending(userId, shareId))
+        assertEquals(setOf("docs", "in-docs", "earlier-page", "elsewhere"), entries().keys)
     }
 
     @Test

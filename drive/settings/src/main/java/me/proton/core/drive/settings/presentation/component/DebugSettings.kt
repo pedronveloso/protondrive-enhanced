@@ -45,11 +45,13 @@ fun DebugSettings(
     viewState: DebugSettingsViewState,
     viewEvent: DebugSettingsViewEvent,
     modifier: Modifier = Modifier,
+    content: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = modifier
     ) {
         ProtonSettingsHeader(title = I18N.string.debug_settings_section)
+        content()
 
         var showChangeEnvironmentDialog by remember { mutableStateOf(false) }
         ProtonSettingsItem(

@@ -48,12 +48,14 @@ class SearchIndexer @Inject constructor(
     }
 
     /**
-     * Indexes the pending links that are directly in [parentId], for after a page of that folder was stored.
+     * Indexes the pending links from a page just stored by the crawler.
      * It does not replace [indexPending], which also finds what changed anywhere else.
      */
-    suspend fun indexPendingIn(userId: UserId, shareId: String, parentId: String): Int =
-        index(userId, shareId) { limit ->
-            db.searchIndexEntryDao.getPendingIn(userId, shareId, parentId, MAX_ATTEMPTS, limit)
+    suspend fun indexPendingPage(userId: UserId, shareId: String, linkIds: List<String>): Int =
+        linkIds.chunked(BATCH_SIZE).sumOf { ids ->
+            index(userId, shareId) { limit ->
+                db.searchIndexEntryDao.getPendingInPage(userId, shareId, ids, MAX_ATTEMPTS, limit)
+            }
         }
 
     private suspend fun index(

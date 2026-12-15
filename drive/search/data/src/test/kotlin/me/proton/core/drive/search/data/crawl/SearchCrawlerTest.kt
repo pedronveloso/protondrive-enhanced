@@ -22,7 +22,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import me.proton.core.drive.base.domain.api.ProtonApiCode.NOT_EXISTS
 import me.proton.core.drive.base.domain.entity.SaveAction
@@ -36,6 +39,7 @@ import me.proton.core.drive.folder.domain.repository.FolderRepository
 import me.proton.core.drive.link.data.db.entity.LinkEntity
 import me.proton.core.drive.link.domain.entity.FolderId
 import me.proton.core.drive.link.domain.entity.Link
+import me.proton.core.drive.link.domain.entity.LinkId
 import me.proton.core.drive.link.domain.handler.LinkNotFoundHandler
 import me.proton.core.drive.search.data.crawl.SearchCrawler.Outcome
 import me.proton.core.drive.search.data.repository.SearchDataRepositoryImpl
@@ -121,8 +125,13 @@ class SearchCrawlerTest {
     private fun entity(id: String, parent: String, type: Long = 2L) =
         NullableLinkEntity(userId = userId, shareId = shareId, id = id, parentId = parent, type = type, signatureAddress = "")
 
-    private suspend fun crawl(canContinue: () -> Boolean = { true }, onProgress: suspend (String) -> Unit = {}) =
-        crawler.crawl(userId, shareId, now = { clock }, pageDelayMs = 0, canContinue = canContinue, onProgress = onProgress)
+    private suspend fun TestScope.crawl(
+        canContinue: () -> Boolean = { true },
+        onProgress: suspend (List<LinkId>) -> Unit = {},
+    ) = crawler.crawl(
+        userId, shareId, now = { clock }, pageDelayMs = 0, elapsedRealtime = { currentTime },
+        canContinue = canContinue, onProgress = onProgress,
+    )
 
     private suspend fun storedIds() =
         db.searchDownloadedLinkDao.getAll(userId).map { it.linkId }.toSet()
@@ -199,6 +208,32 @@ class SearchCrawlerTest {
     }
 
     @Test
+    fun aFailedPageAndItsRetryKeepTheLastSuccessfulPageTime() = runTest {
+        val root = "root-id"
+        server[root] = listOf(entity("a", root), entity("b", root), entity("c", root))
+        val firstPageTime = clock
+
+        assertEquals(Outcome.RETRY_LATER, crawl(onProgress = {
+            clock++
+            failing += root
+        }))
+        assertEquals(firstPageTime, lastSuccessfulUpdate(root))
+
+        clock += SearchCrawler.backoff(1)
+        assertEquals(Outcome.RETRY_LATER, crawl())
+        assertEquals(firstPageTime, lastSuccessfulUpdate(root))
+
+        failing.clear()
+        clock += SearchCrawler.backoff(2)
+        assertEquals(Outcome.FINISHED, crawl())
+        assertEquals(clock, lastSuccessfulUpdate(root))
+    }
+
+    private suspend fun lastSuccessfulUpdate(rootId: String): Long? =
+        db.searchCrawlFolderDao.getDiagnosticsCounts(userId, shareId, rootId, clock, maxAttempts = 3, space = null)
+            .folders.lastSuccessfulUpdate
+
+    @Test
     fun stopsAfterSeveralFailuresInARow() = runTest {
         server["root-id"] = (1..5).map { entity("f$it", "root-id", 1L) }
         (1..5).forEach { failing += "f$it" }
@@ -245,11 +280,28 @@ class SearchCrawlerTest {
     @Test
     fun reportsProgressAfterEveryPage() = runTest {
         server["root-id"] = listOf(entity("a", "root-id"), entity("b", "root-id"), entity("c", "root-id"))
-        var pages = 0
+        val pages = mutableListOf<List<String>>()
 
-        crawl(onProgress = { pages++ })
+        crawl(onProgress = { links -> pages += links.map { it.id } })
 
-        assertEquals(2, pages)
+        assertEquals(listOf(listOf("a", "b"), listOf("c")), pages)
+    }
+
+    @Test
+    fun countsPageProcessingTimeTowardTheNextRequest() = runTest {
+        server["root-id"] = (1..5).map { entity("f$it", "root-id") }
+        val processingTimes = listOf(100L, 300L, 0L).iterator()
+        val pages = mutableListOf<Long>()
+
+        crawler.crawl(
+            userId, shareId, now = { clock }, elapsedRealtime = { currentTime },
+            onProgress = {
+                pages += currentTime
+                delay(processingTimes.next())
+            },
+        )
+
+        assertEquals(listOf(0L, 250L, 550L), pages)
     }
 
     @Test

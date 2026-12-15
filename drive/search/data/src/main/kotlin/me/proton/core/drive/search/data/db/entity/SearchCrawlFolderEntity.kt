@@ -60,4 +60,6 @@ class SearchCrawlFolderEntity(
     val nextAttemptAt: Long,
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long,
+    @ColumnInfo(name = "last_successful_update")
+    val lastSuccessfulUpdate: Long? = null,
 )
