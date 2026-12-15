@@ -22,6 +22,7 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import android.app.Notification
 import android.content.pm.ServiceInfo
+import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
@@ -81,16 +82,15 @@ class SearchCrawlWorker @AssistedInject constructor(
             // An account that never gets a main share would be retried for ever
             return if (runAttemptCount >= MAX_SHARE_ATTEMPTS) Result.failure() else Result.retry()
         }.id.id
-        val start = System.currentTimeMillis()
-        var lastNotified = 0L
+        val start = SystemClock.elapsedRealtime()
+        var lastNotified = start - NOTIFY_INTERVAL_MS
         val outcome = crawler.crawl(
             userId = userId,
             shareId = shareId,
-            canContinue = { System.currentTimeMillis() - start < RUN_DURATION_MS },
-            onProgress = { folderId ->
-                // Only the folder just listed: looking at every link after each page gets slower with the account
-                indexer.indexPendingIn(userId, shareId, folderId)
-                val now = System.currentTimeMillis()
+            canContinue = { !isStopped && SystemClock.elapsedRealtime() - start < RUN_DURATION_MS },
+            onProgress = { linkIds ->
+                indexer.indexPendingPage(userId, shareId, linkIds.map { it.id })
+                val now = SystemClock.elapsedRealtime()
                 if (now - lastNotified >= NOTIFY_INTERVAL_MS) {
                     lastNotified = now
                     notifier.update(userId, status(shareId))

@@ -42,6 +42,7 @@ import me.proton.android.drive.lock.domain.usecase.GetAutoLockDuration
 import me.proton.android.drive.lock.domain.usecase.HasEnableAppLockTimestamp
 import me.proton.android.drive.photos.domain.usecase.IsPhotosEnabled
 import me.proton.android.drive.settings.DebugSettings
+import me.proton.android.drive.usecase.ObserveSearchDiagnostics
 import me.proton.android.drive.usecase.GetDefaultEnabledDynamicHomeTab
 import me.proton.android.drive.usecase.SendDebugLog
 import me.proton.core.drive.base.domain.log.LogTag.VIEW_MODEL
@@ -106,7 +107,10 @@ class SettingsViewModel @Inject constructor(
     private val smartSearchModel: SmartSearchModel,
     private val smartSearchIndex: SmartSearchIndex,
     private val setSmartSearch: SetSmartSearch,
+    observeSearchDiagnostics: ObserveSearchDiagnostics,
 ) : ViewModel(), UserViewModel by UserViewModel(savedStateHandle) {
+
+    internal val searchDiagnostics = observeSearchDiagnostics(userId)
 
     private val _errorMessage = MutableSharedFlow<String>()
     val errorMessage: SharedFlow<String> = _errorMessage

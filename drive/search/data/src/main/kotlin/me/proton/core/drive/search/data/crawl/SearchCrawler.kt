@@ -19,11 +19,13 @@
 package me.proton.core.drive.search.data.crawl
 
 import android.database.sqlite.SQLiteConstraintException
+import android.os.SystemClock
 import kotlinx.coroutines.delay
 import me.proton.core.domain.entity.UserId
 import me.proton.core.drive.base.domain.provider.ConfigurationProvider
 import me.proton.core.drive.folder.domain.repository.FolderRepository
 import me.proton.core.drive.link.domain.entity.FolderId
+import me.proton.core.drive.link.domain.entity.LinkId
 import me.proton.core.drive.link.domain.extension.isNotExists
 import me.proton.core.drive.link.domain.handler.LinkNotFoundHandler
 import me.proton.core.drive.search.data.db.SearchDatabase
@@ -60,16 +62,18 @@ class SearchCrawler @Inject constructor(
     private enum class FolderResult { LISTED, PARTIAL, FAILED, GONE }
 
     /**
-     * @param onProgress called after each stored page, with the id of the folder it belongs to
+     * @param onProgress called after each stored page, with the IDs of the links on that page
      * @param canContinue checked between pages
+     * @param pageDelayMs minimum interval between the start of successive requests for the same folder
      */
     suspend fun crawl(
         userId: UserId,
         shareId: String,
         now: () -> Long = System::currentTimeMillis,
         pageDelayMs: Long = PAGE_DELAY_MS,
+        elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
         canContinue: () -> Boolean = { true },
-        onProgress: suspend (folderId: String) -> Unit = {},
+        onProgress: suspend (linkIds: List<LinkId>) -> Unit = {},
     ): Outcome {
         var failures = 0
         while (true) {
@@ -80,7 +84,7 @@ class SearchCrawler @Inject constructor(
                 } else {
                     Outcome.RETRY_LATER
                 }
-            when (crawlFolder(userId, shareId, folder, now, pageDelayMs, canContinue, onProgress)) {
+            when (crawlFolder(userId, shareId, folder, now, pageDelayMs, elapsedRealtime, canContinue, onProgress)) {
                 FolderResult.FAILED -> if (++failures >= MAX_CONSECUTIVE_FAILURES) return Outcome.RETRY_LATER
                 FolderResult.PARTIAL -> return Outcome.INTERRUPTED
                 FolderResult.LISTED, FolderResult.GONE -> failures = 0
@@ -95,14 +99,17 @@ class SearchCrawler @Inject constructor(
         candidate: CrawlCandidate,
         now: () -> Long,
         pageDelayMs: Long,
+        elapsedRealtime: () -> Long,
         canContinue: () -> Boolean,
-        onProgress: suspend (folderId: String) -> Unit,
+        onProgress: suspend (linkIds: List<LinkId>) -> Unit,
     ): FolderResult {
         val folderId = FolderId(ShareId(userId, shareId), candidate.folderId)
         val pageSize = configurationProvider.uiPageSize
         // A cursor left a long time ago may no longer match the server's order
         var page = if (now() - candidate.updatedAt > STALE_CURSOR_MS) 0 else candidate.nextPage
+        var lastSuccessfulUpdate = candidate.lastSuccessfulUpdate
         while (true) {
+            val requestStart = elapsedRealtime()
             val (links, saveAction) = folderRepository
                 .fetchFolderChildren(folderId, page, pageSize, markAsFetched = false)
                 .getOrElse { error ->
@@ -110,37 +117,49 @@ class SearchCrawler @Inject constructor(
                         linkNotFoundHandler.onLinkNotFound(folderId)
                         return FolderResult.GONE
                     }
-                    saveFailure(userId, shareId, candidate, page, now())
+                    saveFailure(userId, shareId, candidate, page, now(), lastSuccessfulUpdate)
                     return FolderResult.FAILED
                 }
             val last = links.size < pageSize
-            searchDataRepository.saveAndTrack(userId, links.map { link -> link.id }) {
+            val linkIds = links.map { link -> link.id }
+            searchDataRepository.saveAndTrack(userId, linkIds) {
                 saveAction()
                 if (last) folderRepository.markFolderChildrenAsFetched(folderId)
             }
+            val savedAt = now()
             val recorded = record(
                 SearchCrawlFolderEntity(
                     userId = userId,
                     shareId = shareId,
                     folderId = candidate.folderId,
                     nextPage = if (last) page else page + 1,
-                    listedAt = if (last) now() else null,
+                    listedAt = if (last) savedAt else null,
                     attempts = 0,
                     nextAttemptAt = 0,
-                    updatedAt = now(),
+                    updatedAt = savedAt,
+                    lastSuccessfulUpdate = savedAt,
                 )
             )
             // The folder was deleted while it was being listed
             if (!recorded) return FolderResult.GONE
-            onProgress(candidate.folderId)
+            lastSuccessfulUpdate = savedAt
+            onProgress(linkIds)
             if (last) return FolderResult.LISTED
             page++
             if (!canContinue()) return FolderResult.PARTIAL
-            delay(pageDelayMs)
+            delay(pageDelayMs - (elapsedRealtime() - requestStart))
+            if (!canContinue()) return FolderResult.PARTIAL
         }
     }
 
-    private suspend fun saveFailure(userId: UserId, shareId: String, candidate: CrawlCandidate, page: Int, now: Long) {
+    private suspend fun saveFailure(
+        userId: UserId,
+        shareId: String,
+        candidate: CrawlCandidate,
+        page: Int,
+        now: Long,
+        lastSuccessfulUpdate: Long?,
+    ) {
         val attempts = candidate.attempts + 1
         record(
             SearchCrawlFolderEntity(
@@ -152,6 +171,7 @@ class SearchCrawler @Inject constructor(
                 attempts = attempts,
                 nextAttemptAt = now + backoff(attempts),
                 updatedAt = now,
+                lastSuccessfulUpdate = lastSuccessfulUpdate,
             )
         )
     }

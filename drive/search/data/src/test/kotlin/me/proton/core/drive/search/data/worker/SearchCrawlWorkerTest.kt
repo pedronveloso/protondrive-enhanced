@@ -96,7 +96,7 @@ class SearchCrawlWorkerTest {
     }).build()
 
     private fun crawls(outcome: SearchCrawler.Outcome) {
-        coEvery { crawler.crawl(any(), any(), any(), any(), any(), any()) } returns outcome
+        coEvery { crawler.crawl(any(), any(), any(), any(), any(), any(), any()) } returns outcome
     }
 
     @Test
@@ -105,7 +105,7 @@ class SearchCrawlWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), worker().doWork())
 
-        coVerify(exactly = 0) { crawler.crawl(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { crawler.crawl(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

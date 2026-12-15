@@ -29,6 +29,8 @@ class CrawlCandidate(
     val attempts: Int,
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long,
+    @ColumnInfo(name = "last_successful_update")
+    val lastSuccessfulUpdate: Long?,
 )
 
 class StatusCounts(

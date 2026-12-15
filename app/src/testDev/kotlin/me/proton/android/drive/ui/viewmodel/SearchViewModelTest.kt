@@ -229,6 +229,8 @@ class SearchViewModelTest {
 
     @Test
     fun aSlowModelShowsNameMatchesFirstThenRanksAgain() = runTest {
+        // Matching runs on Default. Use the same real clock for the two model timeouts.
+        Dispatchers.setMain(Dispatchers.Default)
         val ranked = SearchGroup(folder = null, path = "ranked", rows = emptyList())
         coEvery { loadSearchResults.invoke(any(), any(), any()) } returns listOf(ranked)
         queryVector = CompletableDeferred()

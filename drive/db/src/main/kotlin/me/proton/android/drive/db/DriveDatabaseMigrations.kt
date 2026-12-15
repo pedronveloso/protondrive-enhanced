@@ -753,4 +753,10 @@ object DriveDatabaseMigrations {
             SearchDatabase.MIGRATION_1.migrate(db)
         }
     }
+
+    val MIGRATION_115_116 = object : Migration(115, 116) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            SearchDatabase.MIGRATION_2.migrate(db)
+        }
+    }
 }

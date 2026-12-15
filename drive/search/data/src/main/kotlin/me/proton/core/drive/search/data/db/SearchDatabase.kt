@@ -134,5 +134,19 @@ interface SearchDatabase : Database {
                 )
             }
         }
+
+        val MIGRATION_2 = object : DatabaseMigration {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE SearchCrawlFolderEntity ADD COLUMN last_successful_update INTEGER")
+                // A failed checkpoint only has the failure time in the old schema.
+                database.execSQL(
+                    """
+                    UPDATE SearchCrawlFolderEntity
+                    SET last_successful_update = updated_at
+                    WHERE attempts = 0
+                    """.trimIndent()
+                )
+            }
+        }
     }
 }

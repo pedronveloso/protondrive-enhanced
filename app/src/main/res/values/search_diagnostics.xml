@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_diagnostics_title" translatable="false">Search diagnostics</string>
+    <string name="search_diagnostics_unavailable" translatable="false">Search diagnostics are temporarily unavailable.</string>
+    <string name="search_diagnostics_share_unavailable" translatable="false">My Files is unavailable on this device.</string>
+    <string name="search_diagnostics_feature_flag" translatable="false">Search feature flag</string>
+    <string name="search_diagnostics_search" translatable="false">File name search setting</string>
+    <string name="search_diagnostics_crawl_worker" translatable="false">Crawl worker</string>
+    <string name="search_diagnostics_wifi_only" translatable="false">Wi-Fi only</string>
+    <string name="search_diagnostics_files_and_folders" translatable="false">Files and folders</string>
+    <string name="search_diagnostics_discovered" translatable="false">Files discovered</string>
+    <string name="search_diagnostics_total" translatable="false">Total files in local crawl</string>
+    <string name="search_diagnostics_total_unknown" translatable="false">Unknown until crawl completes</string>
+    <string name="search_diagnostics_indexed" translatable="false">File names indexed</string>
+    <string name="search_diagnostics_pending" translatable="false">File names pending</string>
+    <string name="search_diagnostics_failed" translatable="false">File names that exhausted retries</string>
+    <string name="search_diagnostics_folders_listed" translatable="false">Folders listed</string>
+    <string name="search_diagnostics_folders_pending" translatable="false">Folders pending</string>
+    <string name="search_diagnostics_folders_retry" translatable="false">Folders waiting to retry</string>
+    <string name="search_diagnostics_last_crawl" translatable="false">Last recorded successful crawl update</string>
+    <string name="search_diagnostics_counts_note" translatable="false">File counts are local to My Files and include known files in Trash.</string>
+    <string name="search_diagnostics_smart_search" translatable="false">Smart Search</string>
+    <string name="search_diagnostics_smart_setting" translatable="false">Smart Search setting</string>
+    <string name="search_diagnostics_embedding_worker" translatable="false">Embedding worker</string>
+    <string name="search_diagnostics_model" translatable="false">On-device model</string>
+    <string name="search_diagnostics_vectors_ready" translatable="false">Vectors ready</string>
+    <string name="search_diagnostics_vectors_pending" translatable="false">Vectors pending</string>
+    <string name="search_diagnostics_storage" translatable="false">Storage</string>
+    <string name="search_diagnostics_index_payload" translatable="false">Encrypted index payload</string>
+    <string name="search_diagnostics_name_payload" translatable="false">Encrypted names</string>
+    <string name="search_diagnostics_vector_payload" translatable="false">Encrypted vectors</string>
+    <string name="search_diagnostics_tracked_links" translatable="false">Link rows downloaded for search</string>
+    <string name="search_diagnostics_db_size" translatable="false">Shared Drive database and WAL</string>
+    <string name="search_diagnostics_storage_note" translatable="false">Payload size counts encrypted names and vectors. The shared database also holds link metadata, SQLite overhead, and other Drive data.</string>
+    <string name="search_diagnostics_running" translatable="false">Running</string>
+    <string name="search_diagnostics_queued" translatable="false">Queued</string>
+    <string name="search_diagnostics_blocked" translatable="false">Waiting for previous work</string>
+    <string name="search_diagnostics_worker_failed" translatable="false">Failed</string>
+    <string name="search_diagnostics_idle" translatable="false">Idle</string>
+    <string name="search_diagnostics_worker_retries" translatable="false">%1$s (attempts %2$d)</string>
+    <string name="search_diagnostics_model_missing" translatable="false">Not installed</string>
+    <string name="search_diagnostics_model_checking" translatable="false">Checking</string>
+    <string name="search_diagnostics_model_downloading" translatable="false">Downloading %1$s of %2$s</string>
+    <string name="search_diagnostics_model_ready" translatable="false">Ready (%1$s)</string>
+    <string name="search_diagnostics_model_storage_error" translatable="false">Insufficient storage</string>
+    <string name="search_diagnostics_model_download_error" translatable="false">Download failed</string>
+    <string name="search_diagnostics_model_unsupported" translatable="false">Unsupported device</string>
+    <string name="search_diagnostics_on" translatable="false">On</string>
+    <string name="search_diagnostics_off" translatable="false">Off</string>
+</resources>
